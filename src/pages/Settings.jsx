@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, CalendarDays, Quote, UserCheck, Download, LogOut, X, ImagePlus, ChevronRight, MapPin, LocateFixed, Tag, RotateCcw, Trash2, KeyRound, Sparkles } from 'lucide-react'
+import { Crop, Bell, CalendarDays, Quote, UserCheck, Download, LogOut, X, ImagePlus, ChevronRight, MapPin, LocateFixed, Tag, RotateCcw, Trash2, KeyRound, Sparkles } from 'lucide-react'
 import { Card, Btn, Field, inputCls, toast, SectionTitle, cx, PageHeader, Segmented } from '../components/ui.jsx'
-import { Photo, fileToDataUrl } from '../components/Photo.jsx'
+import { Photo } from '../components/Photo.jsx'
+import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
 import { blocksFor, fmtDate, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
@@ -30,10 +31,15 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
     if (!found.length) return toast('No dates found. Use 2027-01-14 or 14/01/2027')
     addEk(found); setBulk(''); toast(`${found.length} dates added`)
   }
-  const upload = (which, setter) => async e => {
+  const [crop, setCrop] = useState(null) // { which, setter, file }
+  const upload = (which, setter) => e => {
     const f = e.target.files?.[0]; if (!f) return
-    try { const url = await fileToDataUrl(f); setter(url); await st.savePhoto(url, which); toast('Photo updated') } catch { toast('Could not use this image') }
+    setCrop({ which, setter, file: f })
     e.target.value = ''
+  }
+  const finishCrop = async url => {
+    const c = crop; setCrop(null)
+    try { c.setter(url); await st.savePhoto(url, c.which); toast('Photo updated') } catch { toast('Could not save this image') }
   }
   const notifOn = async () => {
     setBusy(true); setNmsg('')
@@ -73,6 +79,7 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
                 <div className="text-[11px] text-white/60">{hint}</div>
                 <div className="flex justify-center gap-1 mt-2">
                   <Btn kind="light" size="sm" onClick={() => document.getElementById('up-' + which).click()}><ImagePlus size={13} />{src ? 'Change' : 'Upload'}</Btn>
+                  {src && <Btn kind="light" size="sm" aria-label="Adjust" onClick={() => setCrop({ which, setter, file: src })}><Crop size={13} /></Btn>}
                   {src && <Btn kind="light" size="sm" aria-label="Remove" onClick={async () => { setter(null); await st.savePhoto(null, which) }}><X size={13} /></Btn>}
                 </div>
                 <input id={'up-' + which} type="file" accept="image/*" className="hidden" onChange={upload(which, setter)} />
@@ -231,6 +238,7 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
         <div className="text-center mt-8">
           <Btn kind="ghost" size="sm" onClick={() => st.signOut()}><LogOut size={14} />Sign out</Btn>
         </div>
+        <Cropper open={!!crop} file={crop?.file} title={crop?.which === 'avatar' ? 'Adjust your photo' : 'Adjust Śrīla Prabhupāda’s photo'} onClose={() => setCrop(null)} onDone={finishCrop} />
       </div>
     </div>
   )

@@ -7,6 +7,7 @@ import { registerSW } from './lib/notify.js'
 import { useCalendar } from './lib/useCalendar.js'
 import { Toaster, cx, spring, ease } from './components/ui.jsx'
 import { Feather } from './components/icons.jsx'
+import { DivineBackground } from './components/Background.jsx'
 import { Login, Onboarding } from './pages/Auth.jsx'
 import Today from './pages/Today.jsx'
 import Analysis from './pages/Analysis.jsx'
@@ -96,7 +97,7 @@ export default function App() {
   else if (!profile?.onboarded) screen = <Onboarding key="onb" st={st} user={user} onDone={setProfile} />
   else if (!date) screen = <Splash key="splash2" />
 
-  if (screen) return <MotionConfig reducedMotion="user"><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /></MotionConfig>
+  if (screen) return <MotionConfig reducedMotion="user"><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /></MotionConfig>
 
   const [base, sub] = route.split('/')
   let page
@@ -110,6 +111,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-dvh">
+        <DivineBackground />
         <AnimatePresence mode="wait">
           <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}>{page}</motion.main>
         </AnimatePresence>

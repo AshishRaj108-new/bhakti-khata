@@ -11,7 +11,7 @@ export function Card({ className, children, delay = 0, as = 'div', ...p }) {
   const M = motion[as] || motion.div
   return (
     <M initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-20px' }} transition={{ duration: 0.45, ease, delay }}
-      className={cx('rounded-2xl bg-card border border-line shadow-[0_1px_2px_rgba(20,26,51,0.04),0_8px_24px_-12px_rgba(20,26,51,0.08)]', className)} {...p}>
+      className={cx('rounded-2xl bg-white/80 backdrop-blur-md border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)]', className)} {...p}>
       {children}
     </M>
   )

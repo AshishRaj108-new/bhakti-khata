@@ -1,22 +1,16 @@
-// ============================================================
-//  Yahan apni Firebase details daalo (README ka Step 2 dekho)
-//  Jab tak ye "PASTE_..." rahega, app DEMO MODE me chalega:
-//  sab data sirf isi phone/browser me save hoga.
-// ============================================================
 export const firebaseConfig = {
-  apiKey: 'PASTE_API_KEY',
-  authDomain: 'PASTE_PROJECT_ID.firebaseapp.com',
-  projectId: 'PASTE_PROJECT_ID',
-  storageBucket: 'PASTE_PROJECT_ID.firebasestorage.app',
-  messagingSenderId: 'PASTE_SENDER_ID',
-  appId: 'PASTE_APP_ID',
+  apiKey: 'AIzaSyBpRdi3CnWiOvTnnxbcfQP7BPhAdkTMp1o',
+  authDomain: 'bhakti-khata.firebaseapp.com',
+  projectId: 'bhakti-khata',
+  storageBucket: 'bhakti-khata.firebasestorage.app',
+  messagingSenderId: '579032470646',
+  appId: '1:579032470646:web:d3476ac844ee6abdcf3b57',
 }
 
 // Firebase console > Project settings > Cloud Messaging > Web Push certificates > Key pair
-export const VAPID_KEY = 'PASTE_VAPID_KEY'
+export const VAPID_KEY = 'BIQvgHCyqu9GLw-lLvSJuMXVDKLM-V0_rtr1l4dBK-fW_i1ks6adTvDgEghkx4JUnGlNY8wA4qVs4vja6nqPznI'
 
-// Cloudflare Worker deploy karne ke baad milne wala URL (README Step 6), jaise
-// https://bhakti-khata-reminders.<tumhara-naam>.workers.dev
-export const WORKER_URL = 'PASTE_WORKER_URL'
+// Cloudflare Worker URL (Part 3 me milega)
+export const WORKER_URL = 'https://bhakti-khata-reminders.ashishraj1075.workers.dev'
 
 export const DEMO = firebaseConfig.apiKey.startsWith('PASTE')

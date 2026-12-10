@@ -25,7 +25,8 @@
 }
 
 @layer base {
-  html, body { background: var(--color-bg); color: var(--color-ink); -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
+  html { background: var(--color-bg); }
+  body { background: transparent; color: var(--color-ink); -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
   body { font-family: var(--font-sans); font-feature-settings: "cv02", "cv03", "cv04", "cv11"; letter-spacing: -0.006em; }
   #root { min-height: 100dvh; }
   input, textarea, select, button { font: inherit; color: inherit; letter-spacing: inherit; }
