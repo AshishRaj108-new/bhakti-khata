@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence, MotionConfig } from 'motion/react'
+import { NotebookPen, ChartColumn, CalendarDays, Settings as SettingsIcon } from 'lucide-react'
+import { getStore } from './lib/store.js'
+import { logicalNow } from './lib/time.js'
+import { registerSW } from './lib/notify.js'
+import { useCalendar } from './lib/useCalendar.js'
+import { Toaster, cx, spring, ease } from './components/ui.jsx'
+import { Feather } from './components/icons.jsx'
+import { Login, Onboarding } from './pages/Auth.jsx'
+import Today from './pages/Today.jsx'
+import Analysis from './pages/Analysis.jsx'
+import History from './pages/History.jsx'
+import Settings from './pages/Settings.jsx'
+import Mentor from './pages/Mentor.jsx'
+
+const readHash = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || 'today')
+function readIntent() {
+  const q = new URLSearchParams(location.search || location.hash.split('?')[1] || '')
+  const it = {}
+  if (q.has('block')) it.block = Number(q.get('block'))
+  if (q.has('gaya')) it.gaya = true
+  if (q.has('diary')) it.diary = true
+  if (q.has('date')) it.date = q.get('date')
+  return Object.keys(it).length ? it : null
+}
+const TABS = [['today', NotebookPen, 'Today'], ['analysis', ChartColumn, 'Analysis'], ['history', CalendarDays, 'Calendar'], ['settings', SettingsIcon, 'Profile']]
+const sameList = (a = [], b = []) => a.length === b.length && a.every((x, i) => x === b[i])
+
+export default function App() {
+  const [st, setSt] = useState(null)
+  const [user, setUser] = useState(undefined)
+  const [profile, setProfile] = useState(undefined)
+  const [photo, setPhoto] = useState(null)
+  const [avatar, setAvatar] = useState(null)
+  const [route, setRoute] = useState(readHash())
+  const [date, setDate] = useState(null)
+  const [intent, setIntent] = useState(readIntent())
+  const profileRef = useRef(profile)
+  profileRef.current = profile
+
+  useEffect(() => { getStore().then(setSt) }, [])
+  useEffect(() => { if (!st) return; return st.onUser(u => { setUser(u || null); if (!u) setProfile(undefined) }) }, [st])
+  useEffect(() => {
+    if (!st || !user) return
+    let l = true
+    st.getProfile().then(p => {
+      if (!l) return
+      // migrate: earlier versions kept manual Ekādaśī dates in `ekadashi`
+      if (p && !p.ekadashiManual && (p.ekadashi || []).length && !p.location) p = { ...p, ekadashiManual: p.ekadashi }
+      setProfile(p || null)
+    }).catch(e => { console.error(e); l && setProfile(null) })
+    st.getPhoto('photo').then(x => l && setPhoto(x)).catch(() => {})
+    st.getPhoto('avatar').then(x => l && setAvatar(x)).catch(() => {})
+    return () => { l = false }
+  }, [st, user])
+  useEffect(() => { const f = () => setRoute(readHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  useEffect(() => { registerSW() }, [])
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const f = e => { if (e.data?.type === 'open') { setIntent(e.data.intent); location.hash = '#/' } }
+    navigator.serviceWorker.addEventListener('message', f)
+    return () => navigator.serviceWorker.removeEventListener('message', f)
+  }, [])
+  useEffect(() => {
+    if (!profile) return
+    if (intent?.date) setDate(intent.date)
+    else if (!date) setDate(logicalNow(profile).date)
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash)
+  }, [profile, intent]) // eslint-disable-line
+
+  const saveProfile = useCallback(async patch => {
+    const next = { ...profileRef.current, ...patch }
+    setProfile(next)
+    await st.saveProfile(patch)
+    return next
+  }, [st])
+
+  const today = profile ? logicalNow(profile).date : null
+  const cal = useCalendar(profile?.onboarded ? profile : null, today || new Date().toISOString().slice(0, 10))
+
+  // Keep the effective Ekādaśī list (calculated + manual) on the profile; reminders use it.
+  useEffect(() => {
+    if (!profile?.onboarded || !cal) return
+    const eff = [...new Set([...(profile.ekAuto !== false ? cal.ekadashi : []), ...(profile.ekadashiManual || [])])].sort()
+    if (!sameList(eff, profile.ekadashi)) saveProfile({ ekadashi: eff }).catch(() => {})
+  }, [cal, profile?.ekAuto, profile?.ekadashiManual, profile?.onboarded]) // eslint-disable-line
+
+  const clearIntent = useCallback(() => setIntent(null), [])
+  const go = r => (location.hash = '#/' + (r === 'today' ? '' : r))
+  const openDay = d => { setDate(d); go('today') }
+
+  let screen
+  if (!st || user === undefined || (user && profile === undefined)) screen = <Splash key="splash" />
+  else if (!user) screen = <Login key="login" st={st} />
+  else if (!profile?.onboarded) screen = <Onboarding key="onb" st={st} user={user} onDone={setProfile} />
+  else if (!date) screen = <Splash key="splash2" />
+
+  if (screen) return <MotionConfig reducedMotion="user"><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /></MotionConfig>
+
+  const [base, sub] = route.split('/')
+  let page
+  if (base === 'analysis') page = <Analysis st={st} profile={profile} onOpenDay={openDay} cal={cal} />
+  else if (base === 'history') page = <History st={st} profile={profile} onOpenDay={openDay} cal={cal} />
+  else if (base === 'settings') page = <Settings st={st} user={user} profile={profile} saveProfile={saveProfile} photo={photo} setPhoto={setPhoto} avatar={avatar} setAvatar={setAvatar} goMentor={() => go('mentor')} />
+  else if (base === 'mentor') page = <Mentor st={st} user={user} menteeUid={sub} open={uid => go('mentor/' + uid)} back={() => go('mentor')} />
+  else page = <Today st={st} profile={profile} saveProfile={saveProfile} photo={photo} avatar={avatar} date={date} setDate={setDate} intent={intent} clearIntent={clearIntent} go={go} cal={cal} />
+  const active = base === 'mentor' ? 'settings' : (base || 'today')
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-dvh">
+        <AnimatePresence mode="wait">
+          <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}>{page}</motion.main>
+        </AnimatePresence>
+        <nav className="noprint fixed bottom-0 inset-x-0 z-40 bg-card/85 backdrop-blur-xl border-t border-line safe-b">
+          <div className="max-w-lg mx-auto grid grid-cols-4 px-2">
+            {TABS.map(([r, I, l]) => {
+              const on = active === r
+              return (
+                <button key={r} onClick={() => { if (r === 'today') setDate(logicalNow(profile).date); go(r) }} className={cx('relative flex flex-col items-center gap-1 pt-2.5 pb-1 text-[11px] font-medium transition-colors', on ? 'text-shyam' : 'text-faint hover:text-mut')} aria-current={on ? 'page' : undefined}>
+                  {on && <motion.span layoutId="navpill" transition={spring} className="absolute top-1.5 w-12 h-8 rounded-xl bg-[#e9edfb]" />}
+                  <I size={21} strokeWidth={on ? 2.1 : 1.75} className="relative" /><span className="relative">{l}</span>
+                </button>
+              )
+            })}
+          </div>
+        </nav>
+        <Toaster />
+      </div>
+    </MotionConfig>
+  )
+}
+
+function Splash() {
+  return (
+    <motion.div className="min-h-dvh grid place-items-center bg-[radial-gradient(120%_120%_at_0%_0%,#2b3f97,#1b2a6b_55%,#0f1847)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div initial={{ scale: 0.8, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ duration: 0.8, ease }} className="w-20"><Feather className="w-full h-auto" /></motion.div>
+    </motion.div>
+  )
+}

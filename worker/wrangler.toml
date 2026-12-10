@@ -1,0 +1,19 @@
+name = "bhakti-khata-reminders"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Runs every 15 minutes (cron triggers are included in the Cloudflare free plan)
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+FIREBASE_PROJECT_ID = "PASTE_PROJECT_ID"
+# Your worker URL, printed after the first deploy (used by the snooze button)
+SELF_URL = "https://bhakti-khata-reminders.PASTE_SUBDOMAIN.workers.dev"
+
+# Free AI model (copy the exact model ID from Google AI Studio if this one is retired)
+GEMINI_MODEL = "gemini-flash-latest"
+
+# Secrets: never write them in this file. Set them from the terminal:
+#   npx wrangler secret put SERVICE_ACCOUNT < service-account.json
+#   npx wrangler secret put GEMINI_API_KEY

@@ -1,0 +1,293 @@
+import { useEffect, useMemo, useState } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
+import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil } from 'lucide-react'
+import { KINDS, TRIG, verseOfDay, japaStars, activitiesFor } from '../lib/catalog.js'
+import { blocksFor, currentBlock, logicalNow, addDays, fmtDateLong, fmtDate, fmtDur, fmt12, toMin, daysBetween } from '../lib/time.js'
+import { fmtLocalTime } from '../lib/vcal.js'
+import { dayName } from '../lib/analysis.js'
+import { Card, Btn, cx, toast, Stars, SectionTitle, CountUp, ease, spring } from '../components/ui.jsx'
+import { BlockSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet } from '../components/sheets.jsx'
+import { Photo } from '../components/Photo.jsx'
+import { Ico, Feather } from '../components/icons.jsx'
+
+const sum = a => a.reduce((x, y) => x + (y || 0), 0)
+
+export default function Today({ st, profile, saveProfile, photo, avatar, date, setDate, intent, clearIntent, go, cal }) {
+  const [day, setDay] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [sheet, setSheet] = useState(null)
+  const bl = useMemo(() => blocksFor(profile), [profile])
+  const { map: ACT } = useMemo(() => activitiesFor(profile), [profile])
+  const ln = logicalNow(profile)
+  const isToday = date === ln.date
+  const cur = isToday ? currentBlock(profile) : 5
+  const target = Number(profile.roundsTarget) || 16
+  const info = cal?.info(date)
+  const events = cal?.events[date] || []
+  const ek = events.find(e => e.type === 'ekadashi') || ((profile.ekadashi || []).includes(date) ? { name: 'Ekādaśī', type: 'ekadashi' } : null)
+  const fests = events.filter(e => e.type === 'festival')
+  const nextEk = (profile.ekadashi || []).find(d => d > date)
+
+  useEffect(() => {
+    let live = true
+    setLoading(true)
+    st.getDay(date).then(d => { if (live) { setDay(d); setLoading(false) } }).catch(() => live && setLoading(false))
+    return () => { live = false }
+  }, [st, date])
+
+  useEffect(() => {
+    if (!intent || loading) return
+    if (intent.block != null && bl[intent.block]) setSheet({ type: 'block', block: bl[intent.block] })
+    else if (intent.gaya) setSheet({ type: 'gaya' })
+    else if (intent.diary) setSheet({ type: 'diary' })
+    clearIntent()
+  }, [intent, loading, bl, clearIntent])
+
+  const save = async patch => {
+    setDay(patch); setSheet(null)
+    try {
+      await st.saveDay(date, patch)
+      toast('Saved')
+      const sp = (patch.lectures || []).map(l => l.speaker).filter(Boolean)
+      const known = profile.speakers || []
+      const fresh = sp.filter(s => !known.includes(s))
+      if (fresh.length) saveProfile({ speakers: [...fresh, ...known].slice(0, 12) })
+    } catch (e) { console.error(e); toast('Could not save. Check your connection.') }
+  }
+
+  const blocks = bl.map(b => {
+    const x = day?.blocks?.[b.i]
+    const kinds = { bhakti: 0, duty: 0, body: 0, waste: 0 }
+    for (const [k, v] of Object.entries(x?.acts || {})) if (ACT[k]) kinds[ACT[k].kind] += v
+    const status = x ? 'done' : b.i < cur ? 'missed' : b.i === cur ? 'now' : 'later'
+    return { ...b, x, kinds, status }
+  })
+  const bhakti = sum(blocks.map(b => b.kinds.bhakti))
+  const gayaMin = sum((day?.gaya || []).map(g => g.min))
+  const waste = Math.max(sum(blocks.map(b => b.kinds.waste)), gayaMin)
+  const v = verseOfDay(date)
+  const quotes = profile.quotes || []
+  const myQuote = quotes.length && (date.replaceAll('-', '') * 1) % 3 === 0 ? quotes[(date.replaceAll('-', '') * 1) % quotes.length] : null
+  const j = day?.japa
+  const done = blocks.filter(b => b.x).length
+  const lectures = day?.lectures || []
+
+  return (
+    <div className="pb-32">
+      {/* Hero */}
+      <header className="relative overflow-hidden text-white bg-[radial-gradient(120%_120%_at_0%_0%,#2b3f97_0%,#1b2a6b_45%,#0f1847_100%)] px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-16 rounded-b-[2rem]">
+        <motion.div className="absolute -right-8 top-14 w-32 opacity-90 pointer-events-none" initial={{ rotate: 18, y: -20, opacity: 0 }} animate={{ rotate: 12, y: 0, opacity: 0.9 }} transition={{ duration: 1.2, ease }}>
+          <motion.div animate={{ rotate: [0, 3, 0, -2, 0] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: '50% 100%' }}>
+            <Feather className="w-full h-auto" />
+          </motion.div>
+        </motion.div>
+        <div className="absolute inset-0 pointer-events-none opacity-60" style={{ backgroundImage: 'radial-gradient(circle at 20% 80%, rgba(201,154,46,.18) 0 1px, transparent 2px), radial-gradient(circle at 70% 30%, rgba(255,255,255,.12) 0 1px, transparent 2px)', backgroundSize: '38px 38px, 53px 53px' }} />
+        <div className="relative flex items-center justify-between">
+          <div className="flex items-center gap-1 -ml-1.5 rounded-xl bg-white/10 backdrop-blur px-1 py-0.5">
+            <button className="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={18} /></button>
+            <span className="text-[13px] font-medium px-1 num">{isToday ? 'Today' : fmtDateLong(date)}</span>
+            <button className="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10 disabled:opacity-30" aria-label="Next day" disabled={date >= ln.date} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={18} /></button>
+          </div>
+          <Photo src={avatar} kind="user" label="Your profile photo" onClick={() => go('settings')} size="w-10 h-10" />
+        </div>
+        <div className="relative mt-5 flex items-center gap-4">
+          <Photo src={photo} label="Śrīla Prabhupāda" onClick={() => go('settings')} size="w-[72px] h-[72px]" />
+          <motion.div className="min-w-0 pr-16" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease, delay: 0.1 }}>
+            <div className="text-[13px] text-[#e9d9a8] font-medium">Hare Kṛṣṇa</div>
+            <h1 className="text-[26px] font-semibold tracking-tight leading-tight truncate">{profile.name || 'Devotee'}</h1>
+            <div className="text-[13px] text-white/70 mt-0.5">{isToday ? fmtDateLong(date) : 'Viewing a past day'}</div>
+          </motion.div>
+        </div>
+        {info && (
+          <motion.div className="relative mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/80" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>
+            <span>{info.tithi} · {info.paksha} pakṣa</span>
+            <span className="w-1 h-1 rounded-full bg-white/40" />
+            <span>{info.month} month</span>
+            {info.sunrise && <><span className="w-1 h-1 rounded-full bg-white/40" /><span className="inline-flex items-center gap-1"><Sunrise size={13} />{info.sunrise}</span></>}
+          </motion.div>
+        )}
+        {!loading && (() => { const n = dayName(date, day, cal); return (
+          <button onClick={() => setSheet({ type: 'diary' })} className={cx('relative mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium rounded-lg px-2 py-1 -ml-2 hover:bg-white/10', n.own ? 'text-[#f3e6bd]' : 'text-white/55')}>
+            {n.own ? `“${n.text}”` : n.text}<Pencil size={12} className="opacity-70" />
+          </button>) })()}
+      </header>
+
+      <div className="px-4 -mt-10 relative">
+        {/* Summary */}
+        <Card className="grid grid-cols-3 divide-x divide-line">
+          <Metric label="Devotion" color={KINDS.bhakti.color}><CountUp value={bhakti} format={v => fmtDur(v)} /></Metric>
+          <Metric label="Japa" color="#c99a2e"><CountUp value={j?.rounds || 0} format={v => Math.round(v)} /><span className="text-mut font-medium text-base">/{target}</span></Metric>
+          <Metric label="Time lost" color={KINDS.waste.color}><CountUp value={waste} format={v => fmtDur(v)} /></Metric>
+        </Card>
+
+        {/* Calendar events */}
+        <AnimatePresence>
+          {(ek || fests.length > 0) && (
+            <Card className="mt-3 p-4 border-[#ecd9a6] bg-[linear-gradient(135deg,#fffaf0,#fbf3df)]">
+              {ek && (
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gold text-white grid place-items-center shrink-0 shadow-[0_6px_14px_-6px_rgba(201,154,46,.8)]"><MoonStar size={19} /></div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[15px] font-semibold">{ek.name}</div>
+                    <p className="text-[13px] text-ink2 mt-0.5 leading-relaxed">{ek.note ? ek.note + '. ' : ''}A day for more chanting and hearing. Open your books and review the last fortnight.</p>
+                    {ek.breakFast && <p className="text-[12px] text-mut mt-1">Break fast {fmtDate(ek.breakFast.date)} after sunrise ({fmtLocalTime(ek.breakFast.after, profile.location?.tz || 'Asia/Kolkata')}), within the pāraṇa window of your local calendar.</p>}
+                    <Btn size="sm" className="mt-3" onClick={() => go('analysis')}>Open fortnight review <ChevronRight size={14} /></Btn>
+                  </div>
+                </div>
+              )}
+              {fests.map((f, i) => (
+                <div key={i} className={cx('flex items-start gap-3', (ek || i) && 'mt-3 pt-3 border-t border-[#ecd9a6]')}>
+                  <div className="w-10 h-10 rounded-xl bg-shyam text-white grid place-items-center shrink-0"><Sparkles size={18} /></div>
+                  <div><div className="text-[14px] font-semibold">{f.name}</div>{f.fast && <div className="text-[12px] text-mut mt-0.5">{f.fast}</div>}</div>
+                </div>
+              ))}
+              <p className="text-[11px] text-mut mt-3">Calculated for {profile.location?.name || 'Roorkee'}. Please confirm with your local temple calendar.</p>
+            </Card>
+          )}
+        </AnimatePresence>
+        {!ek && nextEk && isToday && (
+          <button onClick={() => go('history')} className="mt-3 w-full text-left text-[13px] text-ink2 flex items-center gap-2 px-1">
+            <MoonStar size={15} className="text-gold" />Next Ekādaśī {fmtDate(nextEk)}{cal?.events[nextEk]?.[0]?.name ? ` · ${cal.events[nextEk].find(e => e.type === 'ekadashi')?.name || ''}` : ''}<span className="text-mut">in {daysBetween(date, nextEk)} days</span>
+          </button>
+        )}
+
+        {/* Verse */}
+        <Card className="mt-3 p-5 relative overflow-hidden" delay={0.05}>
+          <div className="absolute -right-8 -bottom-10 w-28 opacity-[0.07] pointer-events-none"><Feather className="w-full h-auto" /></div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">Verse of the day</div>
+          {myQuote ? (
+            <>
+              <p className="text-[15px] leading-relaxed mt-2 text-ink">“{myQuote.text}”</p>
+              <div className="text-xs text-mut mt-2">{myQuote.source}</div>
+            </>
+          ) : (
+            <>
+              <p className="verse text-[14px] leading-relaxed mt-3 text-shyam">{v.text}</p>
+              <p className="text-[15px] leading-relaxed mt-3 text-ink">{v.gist}</p>
+              <a href={v.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-shyam2 mt-3 hover:underline">{v.ref} · Śrīla Prabhupāda’s translation and purport<ArrowUpRight size={14} /></a>
+            </>
+          )}
+        </Card>
+
+        {/* Blocks */}
+        <SectionTitle right={<span className="text-xs text-mut num">{done} of 5 logged</span>}>Time blocks</SectionTitle>
+        <Card className="divide-y divide-line overflow-hidden">
+          {blocks.map((b, i) => (
+            <motion.button key={b.i} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.35, ease }}
+              className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-line2/60 transition-colors" onClick={() => setSheet({ type: 'block', block: b })}>
+              <StatusDot s={b.status} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-medium num">{b.label}</span>
+                  <span className={cx('text-xs shrink-0', b.status === 'missed' ? 'text-bad' : b.status === 'now' ? 'text-gold font-semibold' : 'text-mut')}>
+                    {b.status === 'done' ? `${fmtDur(b.kinds.bhakti)} devotion` : b.status === 'missed' ? 'Not logged' : b.status === 'now' ? 'In progress' : 'Upcoming'}
+                  </span>
+                </div>
+                {b.x ? (
+                  <div className="flex h-1.5 rounded-full overflow-hidden mt-2 bg-line2 gap-px">
+                    {Object.entries(KINDS).map(([k, kv]) => b.kinds[k] > 0 && <motion.div key={k} initial={{ width: 0 }} animate={{ width: `${(b.kinds[k] / b.len) * 100}%` }} transition={{ duration: 0.7, ease }} style={{ background: kv.color }} />)}
+                  </div>
+                ) : <div className="text-xs text-mut mt-0.5">{b.name}</div>}
+              </div>
+              <ChevronRight size={16} className="text-faint shrink-0" />
+            </motion.button>
+          ))}
+        </Card>
+
+        {/* Japa */}
+        <SectionTitle>Japa</SectionTitle>
+        <Card className="p-4 flex items-center gap-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'japa' })}>
+          <Ring value={j?.rounds || 0} max={target} />
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-medium">{j?.rounds ? `${j.rounds} of ${target} rounds` : 'Not logged yet'}</div>
+            <div className="text-[13px] text-mut mt-0.5 flex items-center gap-2">{j?.doneAt ? <>Finished {fmt12(j.doneAt)} <Stars n={japaStars(toMin(j.doneAt))} /></> : 'Tap to log rounds and finish time'}</div>
+          </div>
+          <ChevronRight size={16} className="text-faint" />
+        </Card>
+
+        {/* Lectures */}
+        <SectionTitle sub="Classes and lectures you heard today" right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'lecture' })}><Plus size={14} />Add</Btn>}>Lectures</SectionTitle>
+        <Card className={cx(lectures.length ? 'divide-y divide-line' : 'p-4')}>
+          {lectures.length ? lectures.map((l, k) => (
+            <div key={k} className="flex items-start gap-3 px-4 py-3.5">
+              <span className="w-9 h-9 rounded-xl bg-good-soft text-good grid place-items-center shrink-0"><Headphones size={16} /></span>
+              <button className="flex-1 min-w-0 text-left" onClick={() => setSheet({ type: 'lecture', index: k })}>
+                <div className="text-sm font-medium">{l.speaker}<span className="text-mut font-normal"> · {fmtDur(l.min)}</span></div>
+                {l.title && <div className="text-[13px] text-ink2 truncate">{l.title}</div>}
+                {l.learning && <div className="text-[12px] text-mut mt-0.5 line-clamp-2">“{l.learning}”</div>}
+              </button>
+              <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...day, lectures: lectures.filter((_, i) => i !== k) })}><X size={15} /></button>
+            </div>
+          )) : <p className="text-[13px] text-mut">Who did you hear today: Śrīla Prabhupāda or another speaker? Add the lecture and one key learning.</p>}
+        </Card>
+
+        {/* Time lost */}
+        <SectionTitle right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'gaya' })}><Plus size={14} />Add</Btn>}>Time lost</SectionTitle>
+        <Card className={cx((day?.gaya || []).length ? 'divide-y divide-line' : 'p-4')}>
+          {(day?.gaya || []).length ? day.gaya.map((g, k) => (
+            <div key={k} className="flex items-center gap-3 px-4 py-3 text-sm">
+              <span className="w-9 h-9 rounded-xl bg-bad-soft text-bad grid place-items-center shrink-0"><Ico name={TRIG[g.t]?.icon} size={16} /></span>
+              <span className="flex-1 min-w-0"><span className="font-medium">{TRIG[g.t]?.label}</span>{g.note ? <span className="block text-xs text-mut truncate">{g.note}</span> : null}</span>
+              <span className="num font-medium">{fmtDur(g.min)}</span>
+              <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...day, gaya: day.gaya.filter((_, i) => i !== k) })}><X size={15} /></button>
+            </div>
+          )) : <p className="text-[13px] text-mut">Nothing logged. Use the button below whenever you notice time slipping away.</p>}
+        </Card>
+
+        {/* Reflection */}
+        <SectionTitle right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'diary' })}><Pencil size={13} />Write</Btn>}>Daily reflection</SectionTitle>
+        <Card className="p-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'diary' })}>
+          {day?.diary || day?.title ? (
+            <>
+              {day.title && <div className="text-[15px] font-semibold mb-1">“{day.title}”</div>}
+              {day.diary && <p className="text-sm leading-relaxed whitespace-pre-line text-ink2">{day.diary}</p>}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-mut">
+                {day.vyavhaar?.happened && <span>Response: {{ fal: 'kind', chup: 'tolerated', patthar: 'retaliated' }[day.vyavhaar.response] || '–'}</span>}
+                {day.kaash && <span>I wish: {day.kaash}</span>}
+              </div>
+            </>
+          ) : <p className="text-[13px] text-mut">Before sleeping, give the day a name and write one paragraph about it.</p>}
+        </Card>
+      </div>
+
+      <motion.button onClick={() => setSheet({ type: 'gaya' })} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.4 }} whileTap={{ scale: 0.94 }}
+        className="fixed z-40 right-4 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] rounded-2xl bg-shyam text-white shadow-[0_12px_28px_-10px_rgba(27,42,107,.8)] pl-4 pr-5 h-12 text-sm font-medium flex items-center gap-2">
+        <Timer size={17} />Log time lost
+      </motion.button>
+
+      <BlockSheet open={sheet?.type === 'block'} block={sheet?.block} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onSave={save} />
+      <JapaSheet open={sheet?.type === 'japa'} day={day} target={target} onClose={() => setSheet(null)} onSave={save} />
+      <GayaSheet open={sheet?.type === 'gaya'} day={day} blockI={Math.max(0, Math.min(4, cur))} onClose={() => setSheet(null)} onSave={save} />
+      <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
+      <DiarySheet open={sheet?.type === 'diary'} day={day} onClose={() => setSheet(null)} onSave={save} />
+    </div>
+  )
+}
+
+function Metric({ label, color, children }) {
+  return (
+    <div className="px-4 py-3.5">
+      <div className="flex items-center gap-1.5 text-xs text-mut"><span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />{label}</div>
+      <div className="text-lg font-semibold tracking-tight num mt-1">{children}</div>
+    </div>
+  )
+}
+
+function StatusDot({ s }) {
+  if (s === 'done') return <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring} className="w-6 h-6 rounded-full bg-good text-white grid place-items-center shrink-0"><Check size={14} strokeWidth={2.5} /></motion.span>
+  if (s === 'now') return <span className="w-6 h-6 rounded-full border-2 border-gold grid place-items-center shrink-0"><span className="w-2 h-2 rounded-full bg-gold animate-pulse" /></span>
+  if (s === 'missed') return <span className="w-6 h-6 rounded-full border-2 border-dashed border-bad/60 shrink-0" />
+  return <span className="w-6 h-6 rounded-full border-2 border-line shrink-0" />
+}
+
+function Ring({ value, max }) {
+  const r = 21, c = 2 * Math.PI * r, t = Math.min(1, value / (max || 16))
+  return (
+    <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">
+      <circle cx="27" cy="27" r={r} fill="none" stroke="#f1f3f8" strokeWidth="5" />
+      <motion.circle cx="27" cy="27" r={r} fill="none" stroke={t >= 1 ? '#0e8a83' : '#c99a2e'} strokeWidth="5" strokeLinecap="round" transform="rotate(-90 27 27)"
+        initial={{ strokeDasharray: `0 ${c}` }} animate={{ strokeDasharray: `${c * t} ${c}` }} transition={{ duration: 1, ease }} />
+      <text x="27" y="31.5" textAnchor="middle" fontSize="13" fontWeight="600" fill="#141a33">{value}</text>
+    </svg>
+  )
+}

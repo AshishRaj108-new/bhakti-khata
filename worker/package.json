@@ -1,0 +1,9 @@
+{
+  "name": "bhakti-khata-reminders",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/logic.test.mjs",
+    "deploy": "npx wrangler deploy"
+  }
+}

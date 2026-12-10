@@ -1,0 +1,84 @@
+export const pad = n => String(n).padStart(2, '0')
+
+export const toMin = s => {
+  if (!s || typeof s !== 'string' || !s.includes(':')) return null
+  const [h, m] = s.split(':').map(Number)
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null
+}
+
+export const fromMin = m => {
+  m = ((Math.round(m) % 1440) + 1440) % 1440
+  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+}
+
+export const fmtMin = m => {
+  if (m == null) return '–'
+  m = ((Math.round(m) % 1440) + 1440) % 1440
+  let h = Math.floor(m / 60)
+  const mm = m % 60
+  const ap = h < 12 ? 'am' : 'pm'
+  h = h % 12 || 12
+  return mm ? `${h}:${pad(mm)} ${ap}` : `${h} ${ap}`
+}
+
+export const fmt12 = s => fmtMin(toMin(s))
+
+export const fmtDur = min => {
+  if (!min) return '0m'
+  min = Math.round(min)
+  const h = Math.floor(min / 60), m = min % 60
+  return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`
+}
+
+export const fmtHrs = min => {
+  const h = min / 60
+  return h >= 10 ? `${Math.round(h)} h` : `${Math.round(h * 10) / 10} h`
+}
+
+export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const parseIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+export const addDays = (s, n) => { const d = parseIso(s); d.setDate(d.getDate() + n); return iso(d) }
+export const daysBetween = (a, b) => Math.round((parseIso(b) - parseIso(a)) / 864e5)
+export const dateRange = (start, end) => { const out = []; for (let d = start; d <= end; d = addDays(d, 1)) out.push(d); return out }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const fmtDate = s => { const d = parseIso(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}` }
+export const fmtDateLong = s => { const d = parseIso(s); return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}` }
+export const dayShort = s => DAYS[parseIso(s).getDay()]
+
+/** Five blocks of the day, starting at wake time; the last one ends at bed time. */
+export function blocksFor(user) {
+  const w = toMin(user?.wake || '04:00') ?? 240
+  let b = toMin(user?.bed || '21:30') ?? 1290
+  if (b <= w) b += 1440
+  const lastStart = w + 960
+  const lastEnd = Math.max(b, lastStart + 60)
+  const starts = [w, w + 240, w + 480, w + 720, lastStart]
+  const names = ['Early morning', 'Late morning', 'Afternoon', 'Evening', 'Night']
+  return starts.map((s, i) => {
+    const e = i < 4 ? s + 240 : lastEnd
+    return { i, start: s, end: e, len: e - s, name: names[i], label: `${fmtMin(s)} – ${fmtMin(e)}`, short: `${fmtMin(s).replace(/ (am|pm)/, '')}–${fmtMin(e).replace(/ (am|pm)/, '')}` }
+  })
+}
+
+/** "Logical" date: the day starts 90 min before wake time, so 1 am still counts as yesterday. */
+export function logicalNow(user, now = new Date()) {
+  const w = toMin(user?.wake || '04:00') ?? 240
+  const dayStart = ((w - 90) % 1440 + 1440) % 1440
+  let mins = now.getHours() * 60 + now.getMinutes()
+  let d = iso(now)
+  if (mins < dayStart) { d = addDays(d, -1); mins += 1440 }
+  return { date: d, mins }
+}
+
+/** Index of the block running now (0..4), -1 before the day, 5 after it ended. */
+export function currentBlock(user, now = new Date()) {
+  const { mins } = logicalNow(user, now)
+  const bl = blocksFor(user)
+  if (mins < bl[0].start) return -1
+  for (const b of bl) if (mins < b.end) return b.i
+  return 5
+}
+
+export const fmtShort = fmtDur

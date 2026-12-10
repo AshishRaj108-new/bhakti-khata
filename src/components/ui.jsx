@@ -1,0 +1,194 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { motion, AnimatePresence, animate, useInView, useReducedMotion } from 'motion/react'
+import { X, Minus, Plus, Star } from 'lucide-react'
+
+export const cx = (...a) => a.filter(Boolean).join(' ')
+export const spring = { type: 'spring', stiffness: 420, damping: 34 }
+export const ease = [0.22, 1, 0.36, 1]
+
+/** Card that rises into view the first time it is seen. */
+export function Card({ className, children, delay = 0, as = 'div', ...p }) {
+  const M = motion[as] || motion.div
+  return (
+    <M initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-20px' }} transition={{ duration: 0.45, ease, delay }}
+      className={cx('rounded-2xl bg-card border border-line shadow-[0_1px_2px_rgba(20,26,51,0.04),0_8px_24px_-12px_rgba(20,26,51,0.08)]', className)} {...p}>
+      {children}
+    </M>
+  )
+}
+
+export function Btn({ kind = 'primary', size = 'md', className, children, ...p }) {
+  const k = {
+    primary: 'bg-shyam text-white hover:bg-shyam2 shadow-[0_6px_16px_-8px_rgba(27,42,107,0.6)]',
+    gold: 'bg-gold text-white hover:bg-[#b5891f] shadow-[0_6px_16px_-8px_rgba(201,154,46,0.7)]',
+    secondary: 'bg-card text-ink border border-line hover:bg-line2',
+    ghost: 'bg-transparent text-ink2 hover:bg-line2',
+    danger: 'bg-transparent text-bad hover:bg-bad-soft',
+    light: 'bg-white/15 text-white hover:bg-white/25 backdrop-blur',
+  }[kind]
+  const s = { sm: 'h-8 px-3 text-[13px] rounded-lg', md: 'h-10 px-4 text-sm rounded-xl', lg: 'h-12 px-5 text-[15px] rounded-xl' }[size]
+  return (
+    <motion.button whileTap={{ scale: 0.97 }} transition={spring}
+      className={cx('inline-flex items-center justify-center gap-2 font-medium transition-colors disabled:opacity-40 disabled:pointer-events-none', k, s, className)} {...p}>
+      {children}
+    </motion.button>
+  )
+}
+
+export function Chip({ on, onClick, children, color, className }) {
+  return (
+    <motion.button type="button" onClick={onClick} aria-pressed={!!on} whileTap={{ scale: 0.95 }} layout transition={spring}
+      className={cx('inline-flex items-center gap-1.5 rounded-xl border px-3 h-9 text-[13px] font-medium transition-colors select-none', on ? 'text-white border-transparent shadow-sm' : 'bg-card border-line text-ink2 hover:bg-line2', className)}
+      style={on ? { background: color || 'var(--color-shyam)' } : undefined}>
+      {children}
+    </motion.button>
+  )
+}
+
+export function Segmented({ value, onChange, options, className }) {
+  const id = useId()
+  return (
+    <div className={cx('grid rounded-xl bg-line2 border border-line p-1 text-[13px]', className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {options.map(([k, l]) => (
+        <button key={k} type="button" onClick={() => onChange(k)} className={cx('relative rounded-lg px-3 h-8 font-medium whitespace-nowrap transition-colors', value === k ? 'text-ink' : 'text-mut hover:text-ink2')}>
+          {value === k && <motion.span layoutId={'seg' + id} transition={spring} className="absolute inset-0 rounded-lg bg-card shadow-[0_1px_3px_rgba(20,26,51,0.12)]" />}
+          <span className="relative">{l}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Stepper({ value, onChange, step = 1, min = 0, max = 9999 }) {
+  return (
+    <div className="inline-flex items-center rounded-xl border border-line bg-card h-11">
+      <button type="button" aria-label="Decrease" className="w-11 h-full grid place-items-center text-ink2 hover:bg-line2 rounded-l-xl" onClick={() => onChange(Math.max(min, (value || 0) - step))}><Minus size={16} /></button>
+      <input aria-label="Value" inputMode="numeric" className="num w-14 text-center text-lg font-semibold bg-transparent outline-none" value={value || 0} onChange={e => { const n = parseInt(e.target.value.replace(/\D/g, '') || '0', 10); onChange(Math.min(max, Math.max(min, n))) }} />
+      <button type="button" aria-label="Increase" className="w-11 h-full grid place-items-center text-ink2 hover:bg-line2 rounded-r-xl" onClick={() => onChange(Math.min(max, (value || 0) + step))}><Plus size={16} /></button>
+    </div>
+  )
+}
+
+export function Sheet({ open, onClose, title, subtitle, children, footer, right }) {
+  useEffect(() => {
+    if (!open) return
+    const k = e => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', k)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = '' }
+  }, [open, onClose])
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
+          <motion.div className="absolute inset-0 bg-[#0b1030]/40 backdrop-blur-[3px]" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
+          <motion.div initial={{ y: '100%', opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '100%', opacity: 0.6 }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+            drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.5 }} onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }}
+            className="relative w-full max-w-lg max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-card shadow-2xl">
+            <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full bg-line cursor-grab" />
+            <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-line">
+              <div className="min-w-0">
+                <h2 className="text-[17px] font-semibold tracking-tight">{title}</h2>
+                {subtitle && <p className="text-[13px] text-mut mt-0.5">{subtitle}</p>}
+              </div>
+              <div className="flex items-center gap-1 -mr-1.5">{right}<button onClick={onClose} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-mut hover:bg-line2"><X size={18} /></button></div>
+            </div>
+            <div className="overflow-y-auto px-5 py-4 flex-1 overscroll-contain" onPointerDownCapture={e => e.stopPropagation()}>{children}</div>
+            {footer && <div className="px-5 pt-3 safe-b border-t border-line" onPointerDownCapture={e => e.stopPropagation()}>{footer}</div>}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+export function Label({ children, hint, right }) {
+  return <div className="mb-2 flex items-end justify-between gap-2"><div><div className="text-[13px] font-medium text-ink">{children}</div>{hint && <div className="text-xs text-mut mt-0.5">{hint}</div>}</div>{right}</div>
+}
+export function Field({ label, hint, children }) {
+  return <label className="block mb-4"><Label hint={hint}>{label}</Label>{children}</label>
+}
+export const inputCls = 'w-full rounded-xl border border-line bg-card px-3 h-11 text-sm outline-none transition focus:border-shyam2 focus:ring-4 focus:ring-shyam/10 placeholder:text-faint'
+
+export function Rating({ value, onChange, labels = ['Very scattered', 'Scattered', 'Okay', 'Focused', 'Very focused'] }) {
+  return (
+    <div>
+      <div className="grid grid-cols-5 gap-1.5">
+        {[1, 2, 3, 4, 5].map(n => (
+          <motion.button key={n} type="button" whileTap={{ scale: 0.92 }} onClick={() => onChange(n === value ? null : n)} aria-label={labels[n - 1]}
+            className={cx('h-10 rounded-xl border text-[13px] font-semibold num transition-colors', value >= n ? 'bg-shyam border-shyam text-white' : 'bg-card border-line text-mut hover:bg-line2')}>
+            {n}
+          </motion.button>
+        ))}
+      </div>
+      <div className="text-xs text-mut mt-1.5 h-4">{value ? labels[value - 1] : ''}</div>
+    </div>
+  )
+}
+
+export function Stars({ n, size = 13 }) {
+  return (
+    <span className="inline-flex items-center gap-px align-[-2px]" aria-label={`${n} of 5`}>
+      {[1, 2, 3, 4, 5].map(i => <Star key={i} size={size} strokeWidth={0} fill={i <= n ? '#c99a2e' : '#e5e8f1'} />)}
+    </span>
+  )
+}
+
+/** Number that counts up when it first appears. `format` turns the number into text. */
+export function CountUp({ value, format = v => Math.round(v), className }) {
+  const ref = useRef(null)
+  const seen = useInView(ref, { once: true })
+  const reduce = useReducedMotion()
+  const [v, setV] = useState(reduce ? value : 0)
+  const last = useRef(0)
+  useEffect(() => {
+    if (!seen) return
+    if (reduce || value == null) { setV(value); return }
+    const c = animate(last.current, value, { duration: 0.9, ease, onUpdate: x => setV(x) })
+    last.current = value
+    return () => c.stop()
+  }, [seen, value, reduce])
+  return <span ref={ref} className={className}>{value == null ? '–' : format(v)}</span>
+}
+
+let toastSet = null
+export function toast(msg) { toastSet && toastSet({ msg, k: Date.now() }) }
+export function Toaster() {
+  const [m, setM] = useState(null)
+  useEffect(() => { toastSet = setM; return () => (toastSet = null) }, [])
+  useEffect(() => { if (!m) return; const t = setTimeout(() => setM(null), 2400); return () => clearTimeout(t) }, [m])
+  return (
+    <div className="fixed left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[60] pointer-events-none">
+      <AnimatePresence>{m && <motion.div key={m.k} initial={{ y: -20, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -12, opacity: 0 }} transition={spring}
+        className="rounded-xl bg-ink text-white px-4 py-2.5 text-[13px] font-medium shadow-xl" role="status">{m.msg}</motion.div>}</AnimatePresence>
+    </div>
+  )
+}
+
+export function SectionTitle({ children, right, sub }) {
+  return (
+    <div className="flex items-end justify-between gap-3 mt-8 mb-3 px-0.5">
+      <div className="min-w-0"><h3 className="text-[15px] font-semibold tracking-tight">{children}</h3>{sub && <p className="text-xs text-mut mt-0.5">{sub}</p>}</div>
+      {right}
+    </div>
+  )
+}
+
+export function PageHeader({ eyebrow, title, right, children }) {
+  return (
+    <header className="px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-4">
+      <div className="flex items-start justify-between gap-3">
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease }} className="min-w-0">
+          {eyebrow && <div className="text-xs font-semibold text-gold uppercase tracking-wider">{eyebrow}</div>}
+          <h1 className="text-[28px] font-semibold tracking-tight leading-tight mt-0.5 truncate">{title}</h1>
+        </motion.div>
+        {right}
+      </div>
+      {children}
+    </header>
+  )
+}
+
+export function Empty({ children }) {
+  return <div className="text-[13px] text-mut text-center py-6">{children}</div>
+}

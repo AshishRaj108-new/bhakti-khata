@@ -1,0 +1,72 @@
+// Pure scheduling logic (unit-tested in worker/test). No network here.
+export const WINDOW = 15 // cron runs every 15 min
+
+const pad = n => String(n).padStart(2, '0')
+export const toMin = s => { if (!s || !String(s).includes(':')) return null; const [h, m] = String(s).split(':').map(Number); return h * 60 + m }
+const fmtMin = m => { m = ((m % 1440) + 1440) % 1440; let h = Math.floor(m / 60); const mm = m % 60; const ap = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return mm ? `${h}:${pad(mm)} ${ap}` : `${h} ${ap}` }
+const isoUTC = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return isoUTC(d) }
+
+/** Same block layout as the app (src/lib/time.js). */
+export function blocksFor(user) {
+  const w = toMin(user.wake || '04:00') ?? 240
+  let b = toMin(user.bed || '21:30') ?? 1290
+  if (b <= w) b += 1440
+  const lastStart = w + 960
+  const lastEnd = Math.max(b, lastStart + 60)
+  return [w, w + 240, w + 480, w + 720, lastStart].map((s, i) => {
+    const e = i < 4 ? s + 240 : lastEnd
+    return { i, start: s, end: e, label: `${fmtMin(s)}–${fmtMin(e)}`, remindAt: i < 4 ? e : e - 20 }
+  })
+}
+
+/** The user's logical date and minutes-of-day right now (day starts 90 min before wake). */
+export function localNow(user, nowMs) {
+  const tz = Number.isFinite(Number(user.tzOffset)) ? Number(user.tzOffset) : 330 // default IST
+  const t = new Date(nowMs + tz * 60000)
+  let date = isoUTC(t)
+  let mins = t.getUTCHours() * 60 + t.getUTCMinutes()
+  const w = toMin(user.wake || '04:00') ?? 240
+  const dayStart = (((w - 90) % 1440) + 1440) % 1440
+  if (mins < dayStart) { date = addDays(date, -1); mins += 1440 }
+  return { date, mins }
+}
+
+/** What is due for this user in the current 15-minute window. */
+export function planForUser(user, nowMs) {
+  const { date, mins } = localNow(user, nowMs)
+  const notified = user.notified || {}
+  const due = []
+  for (const b of blocksFor(user)) {
+    const key = `${date}:b${b.i}`
+    if (mins >= b.remindAt && mins < b.remindAt + WINDOW && !notified[key]) due.push({ kind: 'block', block: b.i, key })
+  }
+  const w = toMin(user.wake || '04:00') ?? 240
+  const ekKey = `${date}:ek`
+  if ((user.ekadashi || []).includes(date) && mins >= w + 30 && mins < w + 30 + WINDOW && !notified[ekKey]) due.push({ kind: 'ekadashi', key: ekKey })
+  const sz = user.snooze
+  if (sz && !sz.sent && Number(sz.until) <= nowMs) due.push({ kind: 'snooze', block: Number(sz.block), date: sz.date || date, key: `${sz.date || date}:s${sz.block}:${sz.until}` })
+  return { date, mins, due }
+}
+
+const LINES = [
+  'Where did these four hours go? Log it in 30 seconds.',
+  'Money can be earned back; time cannot. Take a moment to log this block.',
+  'Check your books: where did you gain, where did you lose?',
+  'Did you lift the anchor, or is the boat still tied? Take a quick look.',
+  'Be a miser with your time. Log this block now.',
+]
+
+/** Notification text for a due item. filledBlocks: Set of block indices already filled today. */
+export function messageFor(item, user, filledBlocks, seed = 0) {
+  const bl = blocksFor(user)
+  if (item.kind === 'ekadashi') return { title: 'Today is Ekādaśī', body: 'Open your books: review the last fifteen days, find your anchor and set new resolutions.', route: 'analysis', tag: 'ek' }
+  const b = bl[item.block]
+  const missed = bl.filter(x => x.i < item.block && !filledBlocks.has(x.i)).length
+  const extra = missed ? ` (${missed} earlier block${missed > 1 ? 's' : ''} still open)` : ''
+  if (item.block === 4) return { title: 'Before you sleep', body: `Log the night block (${b.label}), your japa and a short reflection.${extra}`, block: 4, tag: 'b4' }
+  return { title: `${b.label} block ended`, body: LINES[(seed + item.block) % LINES.length] + extra, block: item.block, tag: `b${item.block}` }
+}
+
+/** Which blocks are filled in a day document (plain JS object). */
+export const filledSet = day => new Set(Object.keys(day?.blocks || {}).map(Number))
