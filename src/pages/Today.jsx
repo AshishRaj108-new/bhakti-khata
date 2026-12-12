@@ -12,7 +12,8 @@ import { ScreenSheet } from '../components/screen.jsx'
 import { NowCard, AiFillSheet } from '../components/now.jsx'
 import { TodoCard } from '../components/todos.jsx'
 import { dayBlocks, removeEntry } from '../lib/ledger.js'
-import { runningTimers } from '../lib/timers.js'
+import { runningTimers, nowTimer } from '../lib/timers.js'
+import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
 
@@ -63,9 +64,11 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
     const n = new Date(), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
     await persist({ ...(day || {}), bedAt: hm })
     try { const t = addDays(date, 1); const nd = (await st.getDay(t)) || {}; await st.saveDay(t, { ...nd, sleptAt: hm }) } catch {}
-    toast(runningTimers(profile).length ? 'Good night. A timer is still running: stop it below.' : 'Good night. Hare Kṛṣṇa 🙏')
+    if (runningTimers(profile).length) toast('Good night. A timer is still running: stop it below.')
+    else celebrate('Day complete', `${fmtDur(bhakti)} of devotion today. Good night.`)
   }
   const save = async patch => {
+    if ((patch?.japa?.rounds || 0) >= target && (day?.japa?.rounds || 0) < target) setTimeout(() => celebrate(`${target} rounds complete`, 'Your japa vow for today is done.'), 350)
     setDay(patch); setSheet(null)
     try {
       await st.saveDay(date, patch)
@@ -85,6 +88,8 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   const gayaMin = sum((day?.gaya || []).map(g => g.min))
   const waste = Math.max(sum(blocks.map(b => b.kinds.waste)), gayaMin)
   const v = verseOfDay(date)
+  const nowT = isToday ? nowTimer(profile) : null
+  const actMap = activitiesFor(profile).map
   const quotes = profile.quotes || []
   const myQuote = quotes.length && (date.replaceAll('-', '') * 1) % 3 === 0 ? quotes[(date.replaceAll('-', '') * 1) % quotes.length] : null
   const j = day?.japa
@@ -95,12 +100,12 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
     <div className="pb-32">
       {/* Hero */}
       <header className="relative overflow-hidden text-white bg-[radial-gradient(120%_120%_at_0%_0%,#2b3f97_0%,#1b2a6b_45%,#0f1847_100%)] px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-16 rounded-b-[2rem]">
-        <motion.div className="absolute -right-8 top-14 w-32 opacity-90 pointer-events-none" initial={{ rotate: 18, y: -20, opacity: 0 }} animate={{ rotate: 12, y: 0, opacity: 0.9 }} transition={{ duration: 1.2, ease }}>
+        <Parallax speed={0.35} className="absolute -right-8 top-14 w-32 pointer-events-none"><motion.div className="opacity-90" initial={{ rotate: 18, y: -20, opacity: 0 }} animate={{ rotate: 12, y: 0, opacity: 0.9 }} transition={{ duration: 1.2, ease }}>
           <motion.div animate={{ rotate: [0, 3, 0, -2, 0] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: '50% 100%' }}>
             <Feather className="w-full h-auto" />
           </motion.div>
-        </motion.div>
-        <div className="absolute inset-0 pointer-events-none opacity-60" style={{ backgroundImage: 'radial-gradient(circle at 20% 80%, rgba(201,154,46,.18) 0 1px, transparent 2px), radial-gradient(circle at 70% 30%, rgba(255,255,255,.12) 0 1px, transparent 2px)', backgroundSize: '38px 38px, 53px 53px' }} />
+        </motion.div></Parallax>
+        <Parallax speed={0.15} className="absolute inset-0 pointer-events-none"><div className="absolute inset-0 opacity-60" style={{ backgroundImage: 'radial-gradient(circle at 20% 80%, rgba(201,154,46,.18) 0 1px, transparent 2px), radial-gradient(circle at 70% 30%, rgba(255,255,255,.12) 0 1px, transparent 2px)', backgroundSize: '38px 38px, 53px 53px' }} /></Parallax>
         <div className="relative flex items-center justify-between">
           <div className="flex items-center gap-1 -ml-1.5 rounded-xl bg-white/10 backdrop-blur px-1 py-0.5">
             <button className="w-8 h-8 grid place-items-center rounded-lg hover:bg-white/10" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={18} /></button>
@@ -110,10 +115,10 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           <Photo src={avatar} kind="user" label="Your profile photo" onClick={() => go('settings')} size="w-10 h-10" />
         </div>
         <div className="relative mt-5 flex items-center gap-4">
-          <Photo src={photo} label="Śrīla Prabhupāda" onClick={() => go('settings')} size="w-[72px] h-[72px]" />
+          <Reveal round className="shrink-0"><Photo src={photo} label="Śrīla Prabhupāda" onClick={() => go('settings')} size="w-[72px] h-[72px]" /></Reveal>
           <motion.div className="min-w-0 pr-16" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease, delay: 0.1 }}>
             <div className="text-[13px] text-[#e9d9a8] font-medium">Hare Kṛṣṇa</div>
-            <h1 className="text-[26px] font-semibold tracking-tight leading-tight truncate">{profile.name || 'Devotee'}</h1>
+            <h1 className="text-[26px] font-semibold tracking-tight leading-tight truncate"><SplitText text={profile.name || 'Devotee'} delay={0.2} /></h1>
             <div className="text-[13px] text-white/70 mt-0.5">{isToday ? fmtDateLong(date) : 'Viewing a past day'}</div>
           </motion.div>
         </div>
@@ -130,6 +135,12 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
             {n.own ? `“${n.text}”` : n.text}<Pencil size={12} className="opacity-70" />
           </button>) })()}
       </header>
+
+      <GlassPill>
+        <span className="font-medium">{isToday ? 'Today' : fmtDate(date)}</span>
+        {isToday && blocks[cur] && <><span className="w-1 h-1 rounded-full bg-ink/30" /><span className="text-ink2 num">{blocks[cur].label}</span></>}
+        {nowT && <><span className="w-1 h-1 rounded-full bg-ink/30" /><span className="inline-flex items-center gap-1.5 text-good font-medium"><span className="w-1.5 h-1.5 rounded-full bg-good animate-pulse" />{actMap[nowT.act]?.label}</span></>}
+      </GlassPill>
 
       <div className="px-4 -mt-10 relative">
         {/* Summary */}
@@ -196,14 +207,14 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           ) : (
             <>
               <p className="verse text-[14px] leading-relaxed mt-3 text-shyam">{v.text}</p>
-              <p className="text-[15px] leading-relaxed mt-3 text-ink">{v.gist}</p>
+              <ScrollFill text={v.gist} className="text-[15px] leading-relaxed mt-3 text-ink" />
               <a href={v.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-shyam2 mt-3 hover:underline">{v.ref} · Śrīla Prabhupāda’s translation and purport<ArrowUpRight size={14} /></a>
             </>
           )}
         </Card>
 
         {/* Blocks */}
-        <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<div className="flex gap-1.5"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />Fill with AI</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn></div>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
+        <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />AI fill</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn></div>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
             <motion.button key={b.i} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.35, ease }}

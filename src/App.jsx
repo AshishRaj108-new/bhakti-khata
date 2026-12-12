@@ -9,6 +9,7 @@ import { Toaster, cx, spring, ease } from './components/ui.jsx'
 import { Feather } from './components/icons.jsx'
 import { DivineBackground } from './components/Background.jsx'
 import { TimerBar } from './components/timers.jsx'
+import { PageWipe } from './components/fx.jsx'
 import { Login, Onboarding } from './pages/Auth.jsx'
 import Today from './pages/Today.jsx'
 import Analysis from './pages/Analysis.jsx'
@@ -99,7 +100,7 @@ export default function App() {
   else if (!profile?.onboarded) screen = <Onboarding key="onb" st={st} user={user} onDone={setProfile} />
   else if (!date) screen = <Splash key="splash2" />
 
-  if (screen) return <MotionConfig reducedMotion="user"><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /></MotionConfig>
+  if (screen) return <MotionConfig reducedMotion="user"><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /><PageWipe /></MotionConfig>
 
   const [base, sub] = route.split('/')
   let page
@@ -132,6 +133,7 @@ export default function App() {
           </div>
         </nav>
         <Toaster />
+        <PageWipe />
       </div>
     </MotionConfig>
   )

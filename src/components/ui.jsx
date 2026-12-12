@@ -7,10 +7,19 @@ export const spring = { type: 'spring', stiffness: 420, damping: 34 }
 export const ease = [0.22, 1, 0.36, 1]
 
 /** Card that rises into view the first time it is seen. */
+// Bento stagger: cards that come into view together rise one after another, 90 ms apart
+let batchAt = 0, batchN = 0
+const nextSlot = () => { const t = performance.now(); if (t - batchAt > 180) batchN = 0; batchAt = t; return Math.min(batchN++, 5) }
+const easeOut = [0.16, 1, 0.3, 1]
+
 export function Card({ className, children, delay = 0, as = 'div', ...p }) {
   const M = motion[as] || motion.div
+  const ref = useRef(null)
+  const seen = useInView(ref, { once: true, margin: '0px 0px -30px 0px' })
+  const [slot, setSlot] = useState(null)
+  useEffect(() => { if (seen && slot == null) setSlot(nextSlot()) }, [seen, slot])
   return (
-    <M initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-20px' }} transition={{ duration: 0.45, ease, delay }}
+    <M ref={ref} initial={{ opacity: 0, y: 22 }} animate={slot != null ? { opacity: 1, y: 0 } : undefined} transition={{ duration: 0.6, ease: easeOut, delay: delay + (slot || 0) * 0.09 }}
       className={cx('rounded-2xl bg-white/80 backdrop-blur-md border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)]', className)} {...p}>
       {children}
     </M>
@@ -151,11 +160,11 @@ export function CountUp({ value, format = v => Math.round(v), className }) {
   useEffect(() => {
     if (!seen) return
     if (reduce || value == null) { setV(value); return }
-    const c = animate(last.current, value, { duration: 0.9, ease, onUpdate: x => setV(x) })
+    const c = animate(last.current, value, { duration: 1.6, ease: [0.16, 1, 0.3, 1], onUpdate: x => setV(x) })
     last.current = value
     return () => c.stop()
   }, [seen, value, reduce])
-  return <span ref={ref} className={className}>{value == null ? '–' : format(v)}</span>
+  return <span ref={ref} className={cx('tabular-nums', className)}>{value == null ? '–' : format(v)}</span>
 }
 
 let toastSet = null
