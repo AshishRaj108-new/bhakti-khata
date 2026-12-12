@@ -44,3 +44,18 @@ export function Feather({ className, style }) {
     </svg>
   )
 }
+
+/** The Bhakti Khata mark: a Vaiṣṇava tilak (drawn for this app). */
+export function Logo({ className, rounded = true }) {
+  return (
+    <svg viewBox="0 0 512 512" className={className} aria-label="Bhakti Khata" role="img">
+      <defs><radialGradient id="bk-logo-bg" cx="0.2" cy="0.1" r="1.1"><stop offset="0" stopColor="#2b3f97" /><stop offset="0.5" stopColor="#1b2a6b" /><stop offset="1" stopColor="#0f1847" /></radialGradient></defs>
+      <rect width="512" height="512" rx={rounded ? 112 : 0} fill="url(#bk-logo-bg)" />
+      <g transform="translate(256 262) scale(2.55) translate(-340 -117)">
+        <path d="M300 62 C 300 120, 312 158, 340 166 C 368 158, 380 120, 380 62 L 364 62 C 364 112, 356 142, 340 148 C 324 142, 316 112, 316 62 Z" fill="#e9d9a8" />
+        <path d="M340 96 C 333 112, 333 128, 340 140 C 347 128, 347 112, 340 96 Z" fill="#c9433f" />
+        <path d="M332 172 C 336 166, 344 166, 348 172 C 344 178, 336 178, 332 172 Z" fill="#0e8a83" />
+      </g>
+    </svg>
+  )
+}

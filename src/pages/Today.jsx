@@ -13,6 +13,7 @@ import { NowCard, AiFillSheet } from '../components/now.jsx'
 import { TodoCard } from '../components/todos.jsx'
 import { dayBlocks, removeEntry } from '../lib/ledger.js'
 import { runningTimers, nowTimer } from '../lib/timers.js'
+import { DayDial, MalaRing, skyFor } from '../components/daydial.jsx'
 import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
@@ -88,6 +89,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   const gayaMin = sum((day?.gaya || []).map(g => g.min))
   const waste = Math.max(sum(blocks.map(b => b.kinds.waste)), gayaMin)
   const v = verseOfDay(date)
+  const sky = skyFor(new Date(), !!ek)
   const nowT = isToday ? nowTimer(profile) : null
   const actMap = activitiesFor(profile).map
   const quotes = profile.quotes || []
@@ -99,7 +101,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   return (
     <div className="pb-32">
       {/* Hero */}
-      <header className="relative overflow-hidden text-white bg-[radial-gradient(120%_120%_at_0%_0%,#2b3f97_0%,#1b2a6b_45%,#0f1847_100%)] px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-16 rounded-b-[2rem]">
+      <header style={{ background: sky.bg, transition: 'background 1.2s ease' }} className="relative overflow-hidden text-white px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-16 rounded-b-[2rem]">
         <Parallax speed={0.35} className="absolute -right-8 top-14 w-32 pointer-events-none"><motion.div className="opacity-90" initial={{ rotate: 18, y: -20, opacity: 0 }} animate={{ rotate: 12, y: 0, opacity: 0.9 }} transition={{ duration: 1.2, ease }}>
           <motion.div animate={{ rotate: [0, 3, 0, -2, 0] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: '50% 100%' }}>
             <Feather className="w-full h-auto" />
@@ -214,6 +216,9 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
 
         {/* Blocks */}
+        <SectionTitle sub={isToday ? 'Your 24 hours at a glance. The gold hand is now.' : 'That day’s 24 hours at a glance'}>Your day</SectionTitle>
+        <Card className="p-4"><DayDial day={day} profile={profile} isToday={isToday} nowMin={ln.mins} size={176} /></Card>
+
         <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />AI fill</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn></div>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
@@ -241,7 +246,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         {/* Japa */}
         <SectionTitle>Japa</SectionTitle>
         <Card className="p-4 flex items-center gap-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'japa' })}>
-          <Ring value={j?.rounds || 0} max={target} />
+          <MalaRing value={j?.rounds || 0} max={target} />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{j?.rounds ? `${j.rounds} of ${target} rounds` : 'Not logged yet'}</div>
             <div className="text-[13px] text-mut mt-0.5 flex items-center gap-2">{j?.doneAt ? <>Finished {fmt12(j.doneAt)} <Stars n={japaStars(toMin(j.doneAt))} /></> : 'Tap to log rounds and finish time'}</div>
