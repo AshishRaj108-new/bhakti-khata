@@ -5,7 +5,10 @@ compatibility_date = "2026-01-01"
 [triggers]
 crons = ["*/15 * * * *"]
 
+# Cloudflare Workers AI: free backup when the Gemini key does not work (no key needed)
+[ai]
+binding = "AI"
+
 [vars]
 FIREBASE_PROJECT_ID = "bhakti-khata"
 SELF_URL = "https://bhakti-khata-reminders.ashishraj1075.workers.dev"
-GEMINI_MODEL = "gemini-flash-latest"

@@ -174,7 +174,7 @@ async function ai(env, req) {
   if (used >= AI_DAILY_LIMIT) throw Object.assign(new Error(`Daily AI limit reached (${AI_DAILY_LIMIT}). Try again tomorrow.`), { status: 429 })
   const parts = [{ text: prompt }]
   for (const im of (body.images || []).slice(0, 3)) if (im?.data && /^image\//.test(im.mime || '')) parts.push({ inline_data: { mime_type: im.mime, data: im.data } })
-  const { text, model } = await gemini(env, parts, !!body.json)
+  const { text, model } = await askAI(env, parts, !!body.json)
   await g.patch(`users/${uid}`, { aiUsage: { date: today, count: used + 1 } })
   return { text, model }
 }
@@ -232,4 +232,49 @@ async function gemini(env, parts, json) {
     if (![400, 403, 404].includes(r.status)) break
   }
   throw Object.assign(new Error('AI service error. ' + lastErr), { status: 502 })
+}
+
+/**
+ * Free AI with a backup: Gemini when its key works, otherwise Cloudflare Workers AI,
+ * which runs on this same Cloudflare account and needs no key (10,000 free Neurons a day).
+ */
+const CF_TEXT = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/qwen/qwen3-30b-a3b-fp8', '@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.1-8b-instruct']
+const CF_VISION = '@cf/meta/llama-3.2-11b-vision-instruct'
+async function askAI(env, parts, json) {
+  let gErr = null
+  if (env.GEMINI_API_KEY) {
+    try { return await gemini(env, parts, json) } catch (e) { gErr = e; if (e.status === 429 && !env.AI) throw e }
+  }
+  if (!env.AI) throw gErr || Object.assign(new Error('No AI is set up. Add the [ai] binding to wrangler.toml and deploy again.'), { status: 502 })
+  const prompt = parts.filter(p => p.text).map(p => p.text).join('\n')
+  const images = parts.filter(p => p.inline_data)
+  const sys = json ? 'Reply with valid JSON only. No markdown, no explanation.' : 'You are a kind, wise mentor in the Gaudiya Vaishnava tradition. Write clearly in simple English.'
+  let lastErr = ''
+  if (images.length) {
+    try {
+      // this model asks for its licence to be accepted once
+      await env.AI.run(CF_VISION, { prompt: 'agree' }).catch(() => {})
+      const r = await env.AI.run(CF_VISION, { messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }], image: images[0].inline_data.data, max_tokens: 2048 })
+      const text = cfText(r)
+      if (text) return { text, model: CF_VISION }
+    } catch (e) { lastErr = `${CF_VISION}: ${e.message}` }
+    throw Object.assign(new Error('Could not read the screenshot with the free AI. Please type the numbers instead. ' + lastErr), { status: 502 })
+  }
+  for (const model of CF_TEXT) {
+    try {
+      const r = await env.AI.run(model, { messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }], max_tokens: 4096, temperature: json ? 0.1 : 0.6 })
+      const text = cfText(r)
+      if (text) return { text, model }
+      lastErr = `${model}: empty answer`
+    } catch (e) {
+      lastErr = `${model}: ${e.message}`
+      if (/daily free allocation|neurons|4006|exceeded/i.test(e.message)) throw Object.assign(new Error('Today’s free AI limit is used up. It resets at 5:30 am. Please try again then.'), { status: 429 })
+    }
+  }
+  throw Object.assign(new Error('AI service error. ' + (gErr ? gErr.message + ' | ' : '') + lastErr), { status: 502 })
+}
+const cfText = r => {
+  const v = r?.response ?? r?.result?.response ?? r?.choices?.[0]?.message?.content
+  const t = typeof v === 'string' ? v : v ? JSON.stringify(v) : ''
+  return t.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
 }
