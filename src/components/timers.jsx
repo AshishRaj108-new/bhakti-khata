@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Square, Timer, Play, X } from 'lucide-react'
 import { runningTimers, stopTimer, cancelTimer, startTimer, elapsed, fmtElapsed } from '../lib/timers.js'
@@ -6,6 +6,7 @@ import { activitiesFor, KINDS, TRIGGERS } from '../lib/catalog.js'
 import { logicalNow, fmtClock, fmtDur, fromMin } from '../lib/time.js'
 import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
 import { Ico } from './icons.jsx'
+import { syncTimerNotes } from '../lib/notify.js'
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now())
@@ -19,6 +20,19 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   const timers = runningTimers(profile)
   const [stopping, setStopping] = useState(null)
   const { map } = useMemo(() => activitiesFor(profile), [profile])
+  const idsKey = timers.map(t => t.id).join(',')
+  // notification panel: one entry per running timer
+  useEffect(() => { syncTimerNotes(timers, t => map[t.act]?.label || 'Activity').catch(() => {}) }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // tapping that notification opens the stop screen
+  const timersRef = useRef(timers); timersRef.current = timers
+  useEffect(() => {
+    const open = id => { const t = (timersRef.current || []).find(x => x.id === id); if (t) setStopping(t) }
+    const q = new URLSearchParams(location.search)
+    if (q.get('stop')) { setTimeout(() => open(q.get('stop')), 600); history.replaceState(null, '', location.pathname + location.hash) }
+    const onMsg = e => e.data?.type === 'stopTimer' && open(e.data.id)
+    navigator.serviceWorker?.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
+  }, [])
   if (!timers.length && !stopping) return null
   const today = logicalNow(profile).date
   const quickStop = async t => {

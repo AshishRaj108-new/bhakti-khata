@@ -47,8 +47,18 @@ self.addEventListener('push', e => {
   }))
 })
 
+// A running timer's notification: tapping it (or "Stop") opens the app on the stop screen.
+async function openStop(id) {
+  const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const c of all) {
+    if (c.url.startsWith(self.registration.scope)) { await c.focus(); c.postMessage({ type: 'stopTimer', id }); return }
+  }
+  await self.clients.openWindow(new URL('./?stop=' + encodeURIComponent(id), self.registration.scope).href)
+}
+
 self.addEventListener('notificationclick', e => {
   const d = e.notification.data || {}
+  if (d.timer) { e.notification.close(); e.waitUntil(openStop(d.timer)); return }
   e.notification.close()
   if (e.action === 'snooze' && d.snooze) {
     e.waitUntil(fetch(d.snooze, { mode: 'no-cors' }).catch(() => {}))

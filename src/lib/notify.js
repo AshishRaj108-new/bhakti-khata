@@ -41,3 +41,31 @@ export async function testNotification(uid, snoozeKey) {
     return r.ok ? 'Test sent. It should arrive within 20 seconds.' : `The reminder service refused the request (${r.status}).`
   } catch { return 'Could not reach the reminder service. Check the URL.' }
 }
+
+/**
+ * Keeps one notification in the phone's notification panel for each running timer.
+ * Browsers cannot show a live ticking counter, so it shows the start time; Android also shows
+ * how long ago it was posted. Each timer is announced once per device, so swiping it away is respected.
+ */
+export async function syncTimerNotes(timers, labelOf) {
+  if (!('serviceWorker' in navigator) || !('Notification' in window) || Notification.permission !== 'granted') return
+  const reg = await navigator.serviceWorker.getRegistration()
+  if (!reg) return
+  const ids = new Set(timers.map(t => t.id))
+  let seen = []
+  try { seen = JSON.parse(localStorage.getItem('bk-timer-notes') || '[]') } catch {}
+  for (const n of await reg.getNotifications()) if (n.data?.timer && !ids.has(n.data.timer)) n.close()
+  for (const t of timers) {
+    if (seen.includes(t.id)) continue
+    const lost = t.kind === 'lost'
+    const at = new Date(t.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    await reg.showNotification(lost ? '⏱ Time is being lost' : `⏱ ${labelOf(t)} timer running`, {
+      body: `Started at ${at}. Tap to stop it and save the time.`,
+      icon: './icon-192.png', badge: './icon-192.png',
+      tag: 'timer-' + t.id, requireInteraction: true, silent: true, timestamp: t.start,
+      data: { timer: t.id }, actions: [{ action: 'stop', title: 'Stop' }],
+    })
+    seen.push(t.id)
+  }
+  try { localStorage.setItem('bk-timer-notes', JSON.stringify(seen.filter(x => ids.has(x)))) } catch {}
+}
