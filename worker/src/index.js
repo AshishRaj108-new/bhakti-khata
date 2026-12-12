@@ -210,10 +210,13 @@ async function verifyIdToken(env, token) {
 const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']
 async function gemini(env, parts, json) {
   const list = [...new Set([env.GEMINI_MODEL, ...MODELS].filter(Boolean))]
+  // a key pasted with quotes or spaces around it is the most common setup mistake
+  const key = String(env.GEMINI_API_KEY || '').trim().replace(/^['"]+|['"]+$/g, '').trim()
+  if (!key) throw Object.assign(new Error('The Gemini API key is not set. In the worker folder run: npx wrangler secret put GEMINI_API_KEY'), { status: 502 })
   let lastErr = ''
   for (const model of list) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: json ? 0.1 : 0.6, maxOutputTokens: 8192, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
     })
     const j = await r.json().catch(() => ({}))
@@ -224,7 +227,7 @@ async function gemini(env, parts, json) {
       continue
     }
     lastErr = `${model}: ${j.error?.message || r.status}`
-    if (r.status === 400 && /API key/i.test(lastErr)) throw Object.assign(new Error('The Gemini API key is not valid. Set it again with: npx wrangler secret put GEMINI_API_KEY'), { status: 502 })
+    if (/API key|API_KEY_INVALID|PERMISSION_DENIED|has not been used|is disabled/i.test(lastErr)) throw Object.assign(new Error('Google says the Gemini API key is not valid (' + lastErr + '). Make a new key at aistudio.google.com/apikey, then in the worker folder run: npx wrangler secret put GEMINI_API_KEY and paste it without quotes.'), { status: 502 })
     if (r.status === 429) throw Object.assign(new Error('Free AI limit reached for now. Please try again in a few minutes.'), { status: 429 })
     if (![400, 403, 404].includes(r.status)) break
   }

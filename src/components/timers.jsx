@@ -17,14 +17,17 @@ export function useNow(ms = 1000) {
 /** Bar above the tab bar listing running timers, visible on every screen. */
 export function TimerBar({ st, profile, saveProfile, onSaved }) {
   const now = useNow()
-  const timers = runningTimers(profile)
+  const all = runningTimers(profile)
+  // on Today the "Doing now" card already shows that timer
+  const onToday = !location.hash || location.hash === '#/' || location.hash.startsWith('#/?')
+  const timers = onToday ? all.filter(t => t.kind !== 'now') : all
   const [stopping, setStopping] = useState(null)
   const { map } = useMemo(() => activitiesFor(profile), [profile])
-  const idsKey = timers.map(t => t.id).join(',')
+  const idsKey = all.map(t => t.id).join(',')
   // notification panel: one entry per running timer
-  useEffect(() => { syncTimerNotes(timers, t => map[t.act]?.label || 'Activity').catch(() => {}) }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { syncTimerNotes(all, t => map[t.act]?.label || 'Activity').catch(() => {}) }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // tapping that notification opens the stop screen
-  const timersRef = useRef(timers); timersRef.current = timers
+  const timersRef = useRef(all); timersRef.current = all
   useEffect(() => {
     const open = id => { const t = (timersRef.current || []).find(x => x.id === id); if (t) setStopping(t) }
     const q = new URLSearchParams(location.search)

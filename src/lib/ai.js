@@ -18,7 +18,7 @@ async function call(st, body) {
 }
 
 /** Ask the free AI (Gemini, through the reminder worker) for a review. */
-export const generateReview = (st, prompt) => call(st, { prompt })
+export const generateReview = (st, prompt, opts = {}) => call(st, { prompt, ...opts })
 
 /** Shrinks an image file and returns { mime, data } (base64 without the prefix). */
 export function imageToB64(file, max = 1400) {

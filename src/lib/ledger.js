@@ -15,6 +15,9 @@ export function dayBlocks(day, user) {
   const bl = blocksFor(user, day)
   const ACT = activitiesFor(user).map
   const entries = day?.entries || []
+  // the last block runs until you actually sleep: time logged after the usual bedtime still counts
+  const last = bl[bl.length - 1], lateEnd = Math.max(0, ...entries.map(e => e.end))
+  if (!day?.bedAt && last && lateEnd > last.end) { last.end = Math.min(lateEnd, bl[0].start + 1440); last.len = last.end - last.start }
   return bl.map(b => {
     const manual = { ...(day?.blocks?.[b.i]?.acts || {}) }
     const timed = {}

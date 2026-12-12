@@ -9,6 +9,7 @@ import { Card, Btn, cx, toast, Stars, SectionTitle, CountUp, ease, spring } from
 import { BlockSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet } from '../components/sheets.jsx'
 import { LostStopwatch, StartTimerSheet } from '../components/timers.jsx'
 import { ScreenSheet } from '../components/screen.jsx'
+import { NowCard, AiFillSheet } from '../components/now.jsx'
 import { TodoCard } from '../components/todos.jsx'
 import { dayBlocks, removeEntry } from '../lib/ledger.js'
 import { runningTimers } from '../lib/timers.js'
@@ -138,6 +139,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           <Metric label="Time lost" color={KINDS.waste.color}><CountUp value={waste} format={v => fmtDur(v)} /></Metric>
         </Card>
 
+        {isToday && <NowCard st={st} profile={profile} saveProfile={saveProfile} onSaved={() => st.getDay(date).then(setDay)} />}
         {isToday && (
           <div className="mt-3"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
         )}
@@ -201,7 +203,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
 
         {/* Blocks */}
-        <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
+        <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<div className="flex gap-1.5"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />Fill with AI</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn></div>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
             <motion.button key={b.i} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.35, ease }}
@@ -299,6 +301,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
       <JapaSheet open={sheet?.type === 'japa'} day={day} target={target} profile={profile} onClose={() => setSheet(null)} onSave={save} />
       <GayaSheet open={sheet?.type === 'gaya'} day={day} profile={profile} blockI={Math.max(0, Math.min(4, cur))} onClose={() => setSheet(null)} onSave={save} />
       <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} profile={profile} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
+      <AiFillSheet open={sheet?.type === 'aifill'} st={st} profile={profile} day={day} date={date} onClose={() => setSheet(null)} onSave={save} />
       <StartTimerSheet open={sheet?.type === 'timer'} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} />
       <ScreenSheet open={sheet?.type === 'screen'} day={day} st={st} onClose={() => setSheet(null)} onSave={save} />
       <DiarySheet open={sheet?.type === 'diary'} day={day} onClose={() => setSheet(null)} onSave={save} />

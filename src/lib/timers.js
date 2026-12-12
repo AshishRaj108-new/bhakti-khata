@@ -48,3 +48,20 @@ export const fmtElapsed = ms => {
   const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`
 }
+
+/** The "doing now" timer: only one runs at a time, and tapping another tag switches to it. */
+export const nowTimer = profile => runningTimers(profile).find(t => t.kind === 'now')
+
+export async function switchNow(st, saveProfile, profile, act) {
+  const cur = nowTimer(profile)
+  let p = profile, saved = 0
+  if (cur) {
+    // a tap within the first minute is treated as a mis-tap: nothing is logged
+    if (Date.now() - cur.start < 60000) await cancelTimer(saveProfile, p, cur.id)
+    else saved = await stopTimer(st, saveProfile, p, cur.id)
+    const timers = { ...(p.timers || {}) }; delete timers[cur.id]
+    p = { ...p, timers }
+  }
+  if (act && act !== cur?.act) await startTimer(saveProfile, p, { act, kind: 'now' })
+  return { saved, prev: cur }
+}
