@@ -6,7 +6,7 @@ import { logicalNow } from './lib/time.js'
 import { registerSW } from './lib/notify.js'
 import { useCalendar } from './lib/useCalendar.js'
 import { Toaster, cx, spring, ease } from './components/ui.jsx'
-import { Feather, Logo } from './components/icons.jsx'
+import { Feather } from './components/icons.jsx'
 import { DivineBackground } from './components/Background.jsx'
 import { TimerBar } from './components/timers.jsx'
 import { PageWipe } from './components/fx.jsx'
@@ -142,7 +142,7 @@ export default function App() {
 function Splash() {
   return (
     <motion.div className="min-h-dvh grid place-items-center bg-[radial-gradient(120%_120%_at_0%_0%,#2b3f97,#1b2a6b_55%,#0f1847)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div initial={{ scale: 0.8, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ duration: 0.8, ease }} className="w-20 drop-shadow-[0_12px_30px_rgba(15,24,71,.35)]"><Logo className="w-full h-auto" /></motion.div>
+      <motion.div initial={{ scale: 0.8, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ duration: 0.8, ease }} className="w-20"><Feather className="w-full h-auto" /></motion.div>
     </motion.div>
   )
 }
