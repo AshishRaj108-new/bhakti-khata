@@ -8,6 +8,7 @@ import { useCalendar } from './lib/useCalendar.js'
 import { Toaster, cx, spring, ease } from './components/ui.jsx'
 import { Feather } from './components/icons.jsx'
 import { DivineBackground } from './components/Background.jsx'
+import { TimerBar } from './components/timers.jsx'
 import { Login, Onboarding } from './pages/Auth.jsx'
 import Today from './pages/Today.jsx'
 import Analysis from './pages/Analysis.jsx'
@@ -37,6 +38,7 @@ export default function App() {
   const [route, setRoute] = useState(readHash())
   const [date, setDate] = useState(null)
   const [intent, setIntent] = useState(readIntent())
+  const [reloadKey, setReloadKey] = useState(0)
   const profileRef = useRef(profile)
   profileRef.current = profile
 
@@ -105,7 +107,7 @@ export default function App() {
   else if (base === 'history') page = <History st={st} profile={profile} onOpenDay={openDay} cal={cal} />
   else if (base === 'settings') page = <Settings st={st} user={user} profile={profile} saveProfile={saveProfile} photo={photo} setPhoto={setPhoto} avatar={avatar} setAvatar={setAvatar} goMentor={() => go('mentor')} />
   else if (base === 'mentor') page = <Mentor st={st} user={user} menteeUid={sub} open={uid => go('mentor/' + uid)} back={() => go('mentor')} />
-  else page = <Today st={st} profile={profile} saveProfile={saveProfile} photo={photo} avatar={avatar} date={date} setDate={setDate} intent={intent} clearIntent={clearIntent} go={go} cal={cal} />
+  else page = <Today st={st} profile={profile} saveProfile={saveProfile} photo={photo} avatar={avatar} date={date} setDate={setDate} intent={intent} clearIntent={clearIntent} go={go} cal={cal} reloadKey={reloadKey} />
   const active = base === 'mentor' ? 'settings' : (base || 'today')
 
   return (
@@ -115,6 +117,7 @@ export default function App() {
         <AnimatePresence mode="wait">
           <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}>{page}</motion.main>
         </AnimatePresence>
+        <TimerBar st={st} profile={profile} saveProfile={saveProfile} onSaved={() => setReloadKey(k => k + 1)} />
         <nav className="noprint fixed bottom-0 inset-x-0 z-40 bg-card/85 backdrop-blur-xl border-t border-line safe-b">
           <div className="max-w-lg mx-auto grid grid-cols-4 px-2">
             {TABS.map(([r, I, l]) => {

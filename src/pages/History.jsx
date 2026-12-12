@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { ChevronLeft, ChevronRight, MoonStar, Sparkles } from 'lucide-react'
 import { KINDS, activitiesFor } from '../lib/catalog.js'
+import { dayBlocks } from '../lib/ledger.js'
 import { dayFilled, monthName, dayName } from '../lib/analysis.js'
 import { logicalNow, parseIso, iso, fmtDateLong, fmtDur } from '../lib/time.js'
 import { Card, Empty, cx, PageHeader, SectionTitle, ease } from '../components/ui.jsx'
@@ -44,7 +45,7 @@ export default function History({ st, profile, onOpenDay, cal }) {
           {!all ? <Empty>Loading…</Empty> : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={month} className="grid grid-cols-7 gap-1" initial={{ opacity: 0, x: dir * 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -dir * 30 }} transition={{ duration: 0.25, ease }}>
-                {cells.map((c, i) => c ? <DayCell key={c} date={c} d={all[c]} ACT={ACT} future={c > today} today={c === today} ek={(ev[c] || []).some(e => e.type === 'ekadashi') || manualEk.has(c)} fest={(ev[c] || []).some(e => e.type === 'festival')} onClick={() => c <= today && onOpenDay(c)} /> : <div key={i} />)}
+                {cells.map((c, i) => c ? <DayCell key={c} date={c} d={all[c]} profile={profile} future={c > today} today={c === today} ek={(ev[c] || []).some(e => e.type === 'ekadashi') || manualEk.has(c)} fest={(ev[c] || []).some(e => e.type === 'festival')} onClick={() => c <= today && onOpenDay(c)} /> : <div key={i} />)}
               </motion.div>
             </AnimatePresence>
           )}
@@ -61,8 +62,7 @@ export default function History({ st, profile, onOpenDay, cal }) {
             const ds = cells.filter(c => c && c <= today).reverse()
             return ds.length ? ds.map((d, i) => {
               const x = all[d], n = dayName(d, x, cal)
-              let dev = 0
-              for (const b of Object.values(x?.blocks || {})) for (const [k, v] of Object.entries(b.acts || {})) if (ACT[k]?.kind === 'bhakti') dev += v
+              const dev = x ? dayBlocks(x, profile).reduce((a, b) => a + b.kinds.bhakti, 0) : 0
               return (
                 <motion.button key={d} onClick={() => onOpenDay(d)} className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-line2/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(0.4, i * 0.02) }}>
                   <div className="w-10 text-center shrink-0"><div className="text-[17px] font-semibold num leading-none">{parseIso(d).getDate()}</div><div className="text-[10px] text-mut uppercase mt-0.5">{fmtDateLong(d).slice(0, 3)}</div></div>
@@ -94,9 +94,9 @@ export default function History({ st, profile, onOpenDay, cal }) {
   )
 }
 
-function DayCell({ date, d, ACT, future, today, ek, fest, onClick }) {
+function DayCell({ date, d, profile, future, today, ek, fest, onClick }) {
   const kinds = { bhakti: 0, duty: 0, body: 0, waste: 0 }
-  for (const b of Object.values(d?.blocks || {})) for (const [k, v] of Object.entries(b.acts || {})) if (ACT[k]) kinds[ACT[k].kind] += v
+  if (d) for (const b of dayBlocks(d, profile)) for (const k of Object.keys(kinds)) kinds[k] += b.kinds[k]
   const tot = Object.values(kinds).reduce((a, b) => a + b, 0)
   const filled = dayFilled(d)
   return (

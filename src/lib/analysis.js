@@ -1,4 +1,5 @@
 import { TRIG, japaStars, KINDS, activitiesFor, PRABHUPADA } from './catalog.js'
+import { dayBlocks } from './ledger.js'
 import { blocksFor, toMin, fmtMin, fmtDur, fmtHrs, dateRange, addDays, fmtDate, iso } from './time.js'
 
 const sum = a => a.reduce((x, y) => x + (y || 0), 0)
@@ -15,7 +16,7 @@ const LOSS_LABEL = {
 }
 const lossLabel = k => LOSS_LABEL[k] || TRIG[k] || { label: k, icon: 'PenLine' }
 
-export const dayFilled = d => !!d && (Object.keys(d.blocks || {}).length > 0 || d.japa?.rounds > 0 || !!d.diary || (d.gaya || []).length > 0)
+export const dayFilled = d => !!d && (Object.keys(d.blocks || {}).length > 0 || (d.entries || []).length > 0 || d.japa?.rounds > 0 || !!d.diary || (d.gaya || []).length > 0)
 
 /** Full analysis of any list of dates (an Ekādaśī fortnight, a month, ...). */
 export function analyze(daysMap, dates, user, today = null) {
@@ -25,13 +26,7 @@ export function analyze(daysMap, dates, user, today = null) {
 
   const perDay = dates.map(date => {
     const d = daysMap[date] || {}
-    const blocks = bl.map(b => {
-      const x = d.blocks?.[b.i]
-      const acts = x?.acts || {}
-      const kinds = { bhakti: 0, duty: 0, body: 0, waste: 0 }
-      for (const [k, v] of Object.entries(acts)) if (ACT[k] && v > 0) kinds[ACT[k].kind] += v
-      return { filled: !!x, acts, kinds, q: x?.q ?? null, neend: acts.neend || 0 }
-    })
+    const blocks = dayBlocks(d, user).map(x => ({ filled: x.filled, acts: x.acts, kinds: x.kinds, q: x.q, neend: x.acts.neend || 0 }))
     const gaya = d.gaya || []
     const gayaMin = sum(gaya.map(g => g.min))
     const wasteChips = sum(blocks.map(b => b.kinds.waste))
@@ -78,7 +73,9 @@ export function analyze(daysMap, dates, user, today = null) {
 
   const loss = {}
   for (const p of perDay) {
-    for (const b of p.blocks) for (const [k, v] of Object.entries(b.acts)) if (LOSS_KEY[k] && v > 0) loss[LOSS_KEY[k]] = (loss[LOSS_KEY[k]] || 0) + v
+    // typed minutes and timed entries count by activity; time-lost logs count by trigger (not twice)
+    for (const b of Object.values(p.d.blocks || {})) for (const [k, v] of Object.entries(b.acts || {})) if (LOSS_KEY[k] && v > 0) loss[LOSS_KEY[k]] = (loss[LOSS_KEY[k]] || 0) + v
+    for (const e of p.d.entries || []) if (e.src !== 'gaya' && LOSS_KEY[e.act]) loss[LOSS_KEY[e.act]] = (loss[LOSS_KEY[e.act]] || 0) + (e.end - e.start)
     for (const g of p.gaya) loss[g.t] = (loss[g.t] || 0) + (g.min || 0)
   }
   const lossSources = Object.entries(loss).map(([k, min]) => ({ key: k, min, ...lossLabel(k) })).sort((a, b) => b.min - a.min)
@@ -129,6 +126,18 @@ export function analyze(daysMap, dates, user, today = null) {
       chup: perDay.filter(p => p.vyavhaar === 'chup').length,
       patthar: perDay.filter(p => p.vyavhaar === 'patthar').length,
     },
+    todo: (() => {
+      const all = perDay.flatMap(p => p.d.todos || [])
+      return { total: all.length, done: all.filter(t => t.done).length, days: perDay.filter(p => (p.d.todos || []).length).length }
+    })(),
+    screen: (() => {
+      const ds = perDay.filter(p => p.d.screen?.total > 0)
+      const apps = {}
+      for (const p of ds) for (const a of p.d.screen.apps || []) { const k = (a.name || '').trim(); if (k) apps[k] = (apps[k] || 0) + (Number(a.min) || 0) }
+      const avgS = avg(ds.map(p => p.d.screen.total))
+      const hi = ds.filter(p => p.d.screen.total > avgS), lo = ds.filter(p => p.d.screen.total <= avgS)
+      return { days: ds.length, avg: avgS || 0, apps: Object.entries(apps).map(([name, min]) => ({ name, min })).sort((a, b) => b.min - a.min), series: perDay.map(p => p.d.screen?.total ?? null), devHigh: avg(hi.map(p => p.bhakti)), devLow: avg(lo.map(p => p.bhakti)) }
+    })(),
     diaries: perDay.filter(p => p.d.diary || p.d.kaash || p.title).map(p => ({ date: p.date, title: p.title, diary: p.d.diary || '', kaash: p.d.kaash || '' })),
   }
 }
@@ -194,6 +203,18 @@ export function findings(s, cmp = null) {
     good.push({ title: `${s.lectures.length} lectures heard on ${s.lectureDays} days`, detail: `${fmtHrs(s.lectureMin)} in total${pl ? `, ${pl} by ${PRABHUPADA}` : ''}.`, tag: 'shravan' })
     if (!pl) lack.push({ title: `No lectures by ${PRABHUPADA} this period`, detail: 'Hearing directly from the founder-ācārya gives the clearest understanding.', next: `Add one ${PRABHUPADA} lecture a week, for example on a weekend morning.`, tag: 'shravan' })
   } else if (nF >= 5) lack.push({ title: 'No lectures logged', detail: 'Regular hearing of Kṛṣṇa-kathā is the foundation of devotional life.', next: 'Log at least one class a day in the Lectures section, even 15 minutes.', tag: 'shravan' })
+
+  if (s.todo.total >= 5) {
+    const r = s.todo.done / s.todo.total
+    if (r >= 0.8) good.push({ title: `To-dos: ${s.todo.done} of ${s.todo.total} done`, detail: 'You do what you plan. Steady and dependable.', tag: 'duty' })
+    else if (r < 0.5) lack.push({ title: `To-dos: only ${s.todo.done} of ${s.todo.total} done`, detail: 'Planning more than the day can hold leads to discouragement.', next: 'Plan at most three important tasks a day, and do the hardest one first.', tag: 'duty' })
+  }
+  if (s.screen.days >= 3) {
+    const sc = s.screen
+    if (sc.avg >= 180) lack.push({ title: `Screen time ${fmtDur(sc.avg)} a day`, detail: `Top apps: ${sc.apps.slice(0, 3).map(a => `${a.name} ${fmtHrs(a.min)}`).join(', ')}.`, next: 'Set app timers in Digital Wellbeing for your top two apps, and keep the phone out of the bedroom.', tag: 'phone' })
+    if (sc.devHigh != null && sc.devLow != null && sc.devLow - sc.devHigh >= 20) lack.push({ title: 'More screen time, less devotion', detail: `On high-screen days you averaged ${fmtDur(sc.devHigh)} of devotion, against ${fmtDur(sc.devLow)} on low-screen days.`, next: 'Treat screen time as the first lever: less phone, more bhakti.', tag: 'phone' })
+    if (sc.avg > 0 && sc.avg <= 90) good.push({ title: `Screen time under control: ${fmtDur(sc.avg)} a day`, detail: 'The phone is serving you, not the other way round.', tag: 'phone' })
+  }
 
   const v = s.vyavhaar
   if (v.fal + v.chup > v.patthar && v.fal + v.chup > 0) good.push({ title: `Responded with sweetness ${v.fal + v.chup} times`, detail: 'Offering fruit in return for stones, tolerant like a tree.', tag: 'vyavhaar' })
@@ -267,6 +288,8 @@ export function claudePrompt(s, f, label, previous = []) {
     L.push(`Lectures: ${s.lectures.length} on ${s.lectureDays} days, ${fmtHrs(s.lectureMin)}. Speakers: ${s.speakerList.map(x => `${x.name} (${x.count})`).join(', ')}.`)
     for (const l of s.lectures.slice(-12)) L.push(`  ${fmtDate(l.date)}: ${l.speaker || '?'}${l.title ? ` – ${l.title}` : ''}${l.learning ? `. Learned: ${l.learning}` : ''}`)
   }
+  if (s.screen.days) L.push(`Screen time: ${fmtDur(s.screen.avg)} a day on ${s.screen.days} logged days. Top apps: ${s.screen.apps.slice(0, 5).map(a => `${a.name} ${fmtHrs(a.min)}`).join(', ')}.`)
+  if (s.todo.total) L.push(`To-dos: ${s.todo.done} of ${s.todo.total} done.`)
   L.push(`When someone was harsh: responded sweetly ${s.vyavhaar.fal}, tolerated silently ${s.vyavhaar.chup}, retaliated ${s.vyavhaar.patthar}.`)
   L.push('')
   L.push('App findings:')

@@ -59,11 +59,18 @@ export function Segmented({ value, onChange, options, className }) {
   )
 }
 
+function NumField({ value, onCommit }) {
+  const [v, setV] = useState(String(value))
+  useEffect(() => setV(String(value)), [value])
+  const commit = () => { const n = parseInt(v, 10); if (Number.isFinite(n)) onCommit(n); else setV(String(value)) }
+  return <input aria-label="Value" inputMode="numeric" className="num w-14 text-center text-lg font-semibold bg-transparent outline-none" value={v} onFocus={e => e.target.select()} onChange={e => setV(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={commit} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} />
+}
+
 export function Stepper({ value, onChange, step = 1, min = 0, max = 9999 }) {
   return (
     <div className="inline-flex items-center rounded-xl border border-line bg-card h-11">
       <button type="button" aria-label="Decrease" className="w-11 h-full grid place-items-center text-ink2 hover:bg-line2 rounded-l-xl" onClick={() => onChange(Math.max(min, (value || 0) - step))}><Minus size={16} /></button>
-      <input aria-label="Value" inputMode="numeric" className="num w-14 text-center text-lg font-semibold bg-transparent outline-none" value={value || 0} onChange={e => { const n = parseInt(e.target.value.replace(/\D/g, '') || '0', 10); onChange(Math.min(max, Math.max(min, n))) }} />
+      <NumField value={value || 0} onCommit={n => onChange(Math.min(max, Math.max(min, n)))} />
       <button type="button" aria-label="Increase" className="w-11 h-full grid place-items-center text-ink2 hover:bg-line2 rounded-r-xl" onClick={() => onChange(Math.min(max, (value || 0) + step))}><Plus size={16} /></button>
     </div>
   )

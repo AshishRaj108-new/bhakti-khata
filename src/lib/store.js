@@ -84,9 +84,11 @@ async function seedDemo(profile) {
         { speaker: 'Temple class', title: 'Śrīmad-Bhāgavatam morning class', min: 45, learning: '' },
       ])] : [],
       title: Math.random() < 0.25 ? pick(['Day of steady japa', 'Lost the afternoon', 'Temple day', 'Grateful day']) : '',
+      todos: [{ id: 'r1', text: '16 rounds', done: rounds >= 16, routine: true }, { id: 'r2', text: 'Read 20 minutes', done: Math.random() < 0.6, routine: true }, { id: 't' + i, text: pick(['Finish assignment', 'Call home', 'Temple seva', 'Lab report']), done: Math.random() < 0.5 }],
+      screen: i < 40 && Math.random() < 0.85 ? (() => { const apps = [{ name: 'YouTube', min: rnd(20, better ? 70 : 140) }, { name: 'Instagram', min: rnd(10, better ? 40 : 100) }, { name: 'WhatsApp', min: rnd(15, 50) }, { name: 'Chrome', min: rnd(10, 40) }]; return { total: apps.reduce((a, x) => a + x.min, 0) + rnd(10, 40), apps } })() : undefined,
     })
   }
-  await impl.saveProfile({ ...profile, speakers: ['Amarendra Prabhu', 'Temple class'] })
+  await impl.saveProfile({ ...profile, speakers: ['Amarendra Prabhu', 'Temple class'], routine: [{ id: 'r1', text: '16 rounds' }, { id: 'r2', text: 'Read 20 minutes' }] })
 }
 
 /* ---------------------------- Firebase ---------------------------- */
@@ -122,7 +124,8 @@ async function firebaseImpl() {
     async saveProfile(p) {
       const data = clean({ ...p, email: (auth.currentUser.email || '').toLowerCase() })
       if ('mentorEmail' in p) data.mentorEmail = (p.mentorEmail || '').trim().toLowerCase()
-      await F.setDoc(u(), data, { merge: true })
+      // mergeFields replaces each given top-level field entirely (so removed timers / tags really disappear)
+      await F.setDoc(u(), data, { mergeFields: Object.keys(data) })
     },
     async getDay(date, uid) { const s = await F.getDoc(F.doc(u(uid), 'days', date)); return s.exists() ? s.data() : null },
     saveDay: (date, d) => F.setDoc(F.doc(u(), 'days', date), clean({ ...d, date })),

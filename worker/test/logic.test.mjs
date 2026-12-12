@@ -37,4 +37,15 @@ assert.match(m.body, /1 earlier block/)
 // codec round trip
 const obj = { a: 1, b: 'x', c: [true, 2.5], d: { e: null } }
 assert.deepEqual(decode(encode(obj)), obj)
+// per-day wake time moves the blocks
+const dayW = { wakeAt: '05:30' }
+assert.deepEqual(planForUser(u, at('2026-12-10', '09:31'), dayW).due.map(d => d.block), [0])
+assert.equal(planForUser(u, at('2026-12-10', '08:05'), dayW).due.length, 0)
+// good night stops block reminders
+assert.equal(planForUser(u, at('2026-12-10', '21:10'), { bedAt: '21:00' }).due.length, 0)
+// timed entries fill a block
+assert.ok(filledSet({ entries: [{ start: 240, end: 400 }] }, u).has(0))
+// running timer at bedtime
+const ut = { ...u, timers: { a: { kind: 'lost', start: 1 } } }
+assert.ok(planForUser(ut, at('2026-12-10', '21:10')).due.some(d => d.kind === 'timer'))
 console.log('all worker tests passed ✓')

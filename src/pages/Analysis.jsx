@@ -197,6 +197,24 @@ function Report({ s, f, cmp, cmpLabel, profile, onOpenDay, month, events }) {
         </> : <Empty>No lectures logged in this period.</Empty>}
       </Card>
 
+      {s.screen.days > 0 && <>
+        <SectionTitle sub={`${s.screen.days} days logged · ${fmtDur(s.screen.avg)} a day on average`}>Screen time</SectionTitle>
+        <Card className="p-4">
+          <LineChart labels={s.perDay.map(p => p.date.slice(8) * 1)} series={[{ name: 'Screen time', color: '#e0445a', values: s.screen.series }]} yFmt={v => fmtDur(v)} height={130} />
+          <div className="h-px bg-line my-4" />
+          <HBars items={s.screen.apps.slice(0, 6).map(a => ({ label: a.name, value: a.min, color: '#e0445a' }))} />
+          {s.screen.devHigh != null && s.screen.devLow != null && <p className="text-[13px] text-ink2 mt-4">Devotion on high-screen days: <b>{fmtDur(s.screen.devHigh)}</b> · on low-screen days: <b>{fmtDur(s.screen.devLow)}</b></p>}
+        </Card>
+      </>}
+
+      {s.todo.total > 0 && <>
+        <SectionTitle sub={`${s.todo.days} days with a to-do list`}>To-dos</SectionTitle>
+        <Card className="p-4 flex items-center gap-4">
+          <div className="text-[28px] font-semibold num">{Math.round((s.todo.done / s.todo.total) * 100)}%</div>
+          <div className="flex-1"><div className="h-2 rounded-full bg-line2 overflow-hidden"><motion.div className="h-full bg-good rounded-full" initial={{ width: 0 }} whileInView={{ width: `${(s.todo.done / s.todo.total) * 100}%` }} viewport={{ once: true }} transition={{ duration: 0.8 }} /></div><div className="text-xs text-mut mt-1.5">{s.todo.done} of {s.todo.total} tasks done</div></div>
+        </Card>
+      </>}
+
       <SectionTitle sub="Higher is earlier">Sleep rhythm</SectionTitle>
       <Card className="p-4 space-y-4">
         <div><div className="text-xs text-mut mb-1">Wake-up</div><LineChart labels={s.perDay.map(p => p.date.slice(8) * 1)} series={[{ name: 'Wake-up', color: '#c99a2e', values: s.perDay.map(p => p.wake) }]} yFmt={v => fmtMin(v)} invert height={120} /></div>

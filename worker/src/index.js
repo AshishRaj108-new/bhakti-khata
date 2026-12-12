@@ -1,6 +1,6 @@
 // Cloudflare Worker: every 15 minutes, sends block reminders through Firebase Cloud Messaging.
 // Secrets/vars (see README Step 6): SERVICE_ACCOUNT (JSON), FIREBASE_PROJECT_ID, APP_URL
-import { planForUser, messageFor, filledSet } from './logic.js'
+import { planForUser, messageFor, filledSet, localNow } from './logic.js'
 import { decodeFields, encode } from './codec.js'
 
 export default {
@@ -29,19 +29,22 @@ async function run(env) {
   let sent = 0
   for (const u of users) {
     if (!u.notify || !(u.fcmTokens || []).length) continue
-    const { date, due } = planForUser(u, now)
+    const date0 = localNow(u, now).date
+    // today's own wake / bed times move the blocks
+    let day = { ...((await g.getDoc(`users/${u.uid}/days/${date0}`)) || {}), __date: date0 }
+    const { date, due } = planForUser(u, now, day)
     if (!due.length) continue
     const notified = Object.fromEntries(Object.entries(u.notified || {}).filter(([k]) => k.startsWith(date)))
-    let day = null, snoozeDone = false
+    let snoozeDone = false
     for (const item of due) {
       notified[item.key] = true
       if (item.kind === 'snooze') snoozeDone = true
-      if (item.kind !== 'ekadashi') {
+      if (item.kind === 'block' || item.kind === 'snooze') {
         const d = item.kind === 'snooze' ? item.date : date
-        day = day && day.__date === d ? day : { ...(await g.getDoc(`users/${u.uid}/days/${d}`)), __date: d }
-        if (filledSet(day).has(item.block)) continue // already filled, no need to remind
+        day = day.__date === d ? day : { ...((await g.getDoc(`users/${u.uid}/days/${d}`)) || {}), __date: d }
+        if (filledSet(day, u).has(item.block)) continue // already filled, no need to remind
       }
-      const m = messageFor(item, u, filledSet(day), new Date(now).getUTCDate())
+      const m = messageFor(item, u, filledSet(day, u), new Date(now).getUTCDate(), day)
       const data = { title: m.title, body: m.body, tag: m.tag, route: m.route || '', date: item.date || date, block: m.block != null ? String(m.block) : '' }
       if (m.block != null && u.snoozeKey && env.SELF_URL) data.snooze = `${env.SELF_URL}/snooze?u=${u.uid}&k=${u.snoozeKey}&b=${m.block}&d=${data.date}`
       const dead = await g.pushAll(u.fcmTokens, data)
@@ -84,7 +87,7 @@ async function google(env) {
   if (!tokenCache || tokenCache.exp < Date.now() + 60000) tokenCache = await accessToken(sa)
   const auth = { Authorization: `Bearer ${tokenCache.token}` }
   const base = `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`
-  const FIELDS = ['wake', 'bed', 'tzOffset', 'notify', 'fcmTokens', 'ekadashi', 'snoozeKey', 'snooze', 'notified', 'name']
+  const FIELDS = ['wake', 'bed', 'tzOffset', 'notify', 'fcmTokens', 'ekadashi', 'snoozeKey', 'snooze', 'notified', 'name', 'timers']
 
   return {
     async listUsers() {
@@ -160,22 +163,18 @@ const AI_DAILY_LIMIT = 15
 async function ai(env, req) {
   if (!env.GEMINI_API_KEY) throw Object.assign(new Error('AI is not configured on the server (GEMINI_API_KEY missing).'), { status: 501 })
   const uid = await verifyIdToken(env, (req.headers.get('Authorization') || '').replace(/^Bearer /, ''))
-  const { prompt } = await req.json()
+  const body = await req.json()
+  const prompt = body.prompt
   if (!prompt || typeof prompt !== 'string' || prompt.length > 60000) throw Object.assign(new Error('bad prompt'), { status: 400 })
+  if (JSON.stringify(body.images || []).length > 8e6) throw Object.assign(new Error('Images are too large.'), { status: 413 })
   const g = await google(env)
   const u = (await g.getDoc(`users/${uid}`)) || {}
   const today = new Date().toISOString().slice(0, 10)
   const used = u.aiUsage?.date === today ? Number(u.aiUsage.count) || 0 : 0
   if (used >= AI_DAILY_LIMIT) throw Object.assign(new Error(`Daily AI limit reached (${AI_DAILY_LIMIT}). Try again tomorrow.`), { status: 429 })
-  const model = env.GEMINI_MODEL || 'gemini-flash-latest'
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 2048 } }),
-  })
-  const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error('AI service error: ' + (j.error?.message || r.status)), { status: 502 })
-  const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim()
-  if (!text) throw Object.assign(new Error('The AI returned an empty answer. Please try again.'), { status: 502 })
+  const parts = [{ text: prompt }]
+  for (const im of (body.images || []).slice(0, 3)) if (im?.data && /^image\//.test(im.mime || '')) parts.push({ inline_data: { mime_type: im.mime, data: im.data } })
+  const { text, model } = await gemini(env, parts, !!body.json)
   await g.patch(`users/${uid}`, { aiUsage: { date: today, count: used + 1 } })
   return { text, model }
 }
@@ -202,4 +201,32 @@ async function verifyIdToken(env, token) {
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, new TextEncoder().encode(`${parts[0]}.${parts[1]}`))
   if (!ok) throw bad()
   return claims.sub
+}
+
+/**
+ * Calls Gemini, trying models in order. Google retires model names over time, and new
+ * free-tier projects cannot use some older ones, so a "not found" moves on to the next model.
+ */
+const MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']
+async function gemini(env, parts, json) {
+  const list = [...new Set([env.GEMINI_MODEL, ...MODELS].filter(Boolean))]
+  let lastErr = ''
+  for (const model of list) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: json ? 0.1 : 0.6, maxOutputTokens: 8192, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (r.ok) {
+      const text = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim()
+      if (text) return { text, model }
+      lastErr = `${model}: empty answer (${j.candidates?.[0]?.finishReason || 'no reason'})`
+      continue
+    }
+    lastErr = `${model}: ${j.error?.message || r.status}`
+    if (r.status === 400 && /API key/i.test(lastErr)) throw Object.assign(new Error('The Gemini API key is not valid. Set it again with: npx wrangler secret put GEMINI_API_KEY'), { status: 502 })
+    if (r.status === 429) throw Object.assign(new Error('Free AI limit reached for now. Please try again in a few minutes.'), { status: 429 })
+    if (![400, 403, 404].includes(r.status)) break
+  }
+  throw Object.assign(new Error('AI service error. ' + lastErr), { status: 502 })
 }

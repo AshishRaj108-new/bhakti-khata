@@ -1,26 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil, Play, Moon, Smartphone } from 'lucide-react'
 import { KINDS, TRIG, verseOfDay, japaStars, activitiesFor } from '../lib/catalog.js'
 import { blocksFor, currentBlock, logicalNow, addDays, fmtDateLong, fmtDate, fmtDur, fmt12, toMin, daysBetween } from '../lib/time.js'
 import { fmtLocalTime } from '../lib/vcal.js'
 import { dayName } from '../lib/analysis.js'
 import { Card, Btn, cx, toast, Stars, SectionTitle, CountUp, ease, spring } from '../components/ui.jsx'
 import { BlockSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet } from '../components/sheets.jsx'
+import { LostStopwatch, StartTimerSheet } from '../components/timers.jsx'
+import { ScreenSheet } from '../components/screen.jsx'
+import { TodoCard } from '../components/todos.jsx'
+import { dayBlocks, removeEntry } from '../lib/ledger.js'
+import { runningTimers } from '../lib/timers.js'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
 
 const sum = a => a.reduce((x, y) => x + (y || 0), 0)
 
-export default function Today({ st, profile, saveProfile, photo, avatar, date, setDate, intent, clearIntent, go, cal }) {
+export default function Today({ st, profile, saveProfile, photo, avatar, date, setDate, intent, clearIntent, go, cal, reloadKey }) {
   const [day, setDay] = useState(null)
   const [loading, setLoading] = useState(true)
   const [sheet, setSheet] = useState(null)
-  const bl = useMemo(() => blocksFor(profile), [profile])
-  const { map: ACT } = useMemo(() => activitiesFor(profile), [profile])
+  const bl = useMemo(() => dayBlocks(day, profile), [day, profile])
   const ln = logicalNow(profile)
   const isToday = date === ln.date
-  const cur = isToday ? currentBlock(profile) : 5
+  const cur = isToday ? currentBlock(profile, new Date(), day) : 5
   const target = Number(profile.roundsTarget) || 16
   const info = cal?.info(date)
   const events = cal?.events[date] || []
@@ -33,16 +37,33 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
     setLoading(true)
     st.getDay(date).then(d => { if (live) { setDay(d); setLoading(false) } }).catch(() => live && setLoading(false))
     return () => { live = false }
-  }, [st, date])
+  }, [st, date, reloadKey])
 
   useEffect(() => {
     if (!intent || loading) return
-    if (intent.block != null && bl[intent.block]) setSheet({ type: 'block', block: bl[intent.block] })
+    if (intent.block != null && bl[intent.block]) setSheet({ type: 'block', index: intent.block })
     else if (intent.gaya) setSheet({ type: 'gaya' })
     else if (intent.diary) setSheet({ type: 'diary' })
     clearIntent()
   }, [intent, loading, bl, clearIntent])
 
+  // keeps the sheet open (used by the block sheet, which saves every change at once)
+  const persist = async patch => {
+    setDay(patch)
+    try { await st.saveDay(date, patch) } catch (e) { console.error(e); toast('Could not save. Check your connection.') }
+  }
+  const wakeUp = async () => {
+    const n = new Date(), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+    const y = await st.getDay(addDays(date, -1)).catch(() => null)
+    await persist({ ...(day || {}), wakeAt: hm, sleptAt: day?.sleptAt || y?.bedAt || null })
+    toast(`Good morning! Your blocks now start at ${fmt12(hm)}`)
+  }
+  const goodNight = async () => {
+    const n = new Date(), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+    await persist({ ...(day || {}), bedAt: hm })
+    try { const t = addDays(date, 1); const nd = (await st.getDay(t)) || {}; await st.saveDay(t, { ...nd, sleptAt: hm }) } catch {}
+    toast(runningTimers(profile).length ? 'Good night. A timer is still running: stop it below.' : 'Good night. Hare Kṛṣṇa 🙏')
+  }
   const save = async patch => {
     setDay(patch); setSheet(null)
     try {
@@ -56,11 +77,8 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   }
 
   const blocks = bl.map(b => {
-    const x = day?.blocks?.[b.i]
-    const kinds = { bhakti: 0, duty: 0, body: 0, waste: 0 }
-    for (const [k, v] of Object.entries(x?.acts || {})) if (ACT[k]) kinds[ACT[k].kind] += v
-    const status = x ? 'done' : b.i < cur ? 'missed' : b.i === cur ? 'now' : 'later'
-    return { ...b, x, kinds, status }
+    const status = b.filled ? 'done' : b.i < cur ? 'missed' : b.i === cur ? 'now' : 'later'
+    return { ...b, x: b.saved || b.total > 0, status }
   })
   const bhakti = sum(blocks.map(b => b.kinds.bhakti))
   const gayaMin = sum((day?.gaya || []).map(g => g.min))
@@ -120,6 +138,19 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           <Metric label="Time lost" color={KINDS.waste.color}><CountUp value={waste} format={v => fmtDur(v)} /></Metric>
         </Card>
 
+        {isToday && (
+          <div className="mt-3"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
+        )}
+        {isToday && !loading && ((!day?.wakeAt && ln.mins < (toMin(profile.wake || '04:00') ?? 240) + 360) || (day?.wakeAt && !day?.bedAt && cur >= 3)) && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
+            {!day?.wakeAt
+              ? <Btn kind="gold" size="lg" className="w-full" onClick={wakeUp}><Sunrise size={17} />I’m up: start today’s blocks now</Btn>
+              : <Btn kind="primary" size="lg" className="w-full" onClick={goodNight}><Moon size={17} />Good night: close today at {fmt12(`${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`)}</Btn>}
+          </motion.div>
+        )}
+
+        <TodoCard day={day} profile={profile} saveProfile={saveProfile} onSave={persist} date={date} st={st} />
+
         {/* Calendar events */}
         <AnimatePresence>
           {(ek || fests.length > 0) && (
@@ -170,17 +201,17 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
 
         {/* Blocks */}
-        <SectionTitle right={<span className="text-xs text-mut num">{done} of 5 logged</span>}>Time blocks</SectionTitle>
+        <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
             <motion.button key={b.i} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.35, ease }}
-              className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-line2/60 transition-colors" onClick={() => setSheet({ type: 'block', block: b })}>
+              className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-line2/60 transition-colors" onClick={() => setSheet({ type: 'block', index: b.i })}>
               <StatusDot s={b.status} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-medium num">{b.label}</span>
                   <span className={cx('text-xs shrink-0', b.status === 'missed' ? 'text-bad' : b.status === 'now' ? 'text-gold font-semibold' : 'text-mut')}>
-                    {b.status === 'done' ? `${fmtDur(b.kinds.bhakti)} devotion` : b.status === 'missed' ? 'Not logged' : b.status === 'now' ? 'In progress' : 'Upcoming'}
+                    {b.status === 'done' ? `${fmtDur(b.kinds.bhakti)} devotion` : b.total > 0 ? `${fmtDur(b.total)} logged` : b.status === 'missed' ? 'Not logged' : b.status === 'now' ? 'In progress' : 'Upcoming'}
                   </span>
                 </div>
                 {b.x ? (
@@ -216,7 +247,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
                 {l.title && <div className="text-[13px] text-ink2 truncate">{l.title}</div>}
                 {l.learning && <div className="text-[12px] text-mut mt-0.5 line-clamp-2">“{l.learning}”</div>}
               </button>
-              <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...day, lectures: lectures.filter((_, i) => i !== k) })}><X size={15} /></button>
+              <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...removeEntry(day, l.entry), lectures: lectures.filter((_, i) => i !== k) })}><X size={15} /></button>
             </div>
           )) : <p className="text-[13px] text-mut">Who did you hear today: Śrīla Prabhupāda or another speaker? Add the lecture and one key learning.</p>}
         </Card>
@@ -229,9 +260,23 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
               <span className="w-9 h-9 rounded-xl bg-bad-soft text-bad grid place-items-center shrink-0"><Ico name={TRIG[g.t]?.icon} size={16} /></span>
               <span className="flex-1 min-w-0"><span className="font-medium">{TRIG[g.t]?.label}</span>{g.note ? <span className="block text-xs text-mut truncate">{g.note}</span> : null}</span>
               <span className="num font-medium">{fmtDur(g.min)}</span>
-              <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...day, gaya: day.gaya.filter((_, i) => i !== k) })}><X size={15} /></button>
+              <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...removeEntry(day, g.entry), gaya: day.gaya.filter((_, i) => i !== k) })}><X size={15} /></button>
             </div>
           )) : <p className="text-[13px] text-mut">Nothing logged. Use the button below whenever you notice time slipping away.</p>}
+        </Card>
+
+        {/* Screen time */}
+        <SectionTitle sub="From Digital Wellbeing / Screen Time" right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'screen' })}>{day?.screen ? <><Pencil size={13} />Edit</> : <><Plus size={14} />Add</>}</Btn>}>Screen time</SectionTitle>
+        <Card className="p-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'screen' })}>
+          {day?.screen?.total ? (
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-bad-soft text-bad grid place-items-center shrink-0"><Smartphone size={20} /></div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[17px] font-semibold num">{fmtDur(day.screen.total)}</div>
+                <div className="text-[12px] text-mut truncate">{(day.screen.apps || []).slice(0, 3).map(a => `${a.name} ${fmtDur(a.min)}`).join(' · ') || 'No apps listed'}</div>
+              </div>
+            </div>
+          ) : <p className="text-[13px] text-mut">Add today’s screen time. Upload a screenshot and the free AI reads it, or type it in.</p>}
         </Card>
 
         {/* Reflection */}
@@ -250,15 +295,12 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
       </div>
 
-      <motion.button onClick={() => setSheet({ type: 'gaya' })} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.4 }} whileTap={{ scale: 0.94 }}
-        className="fixed z-40 right-4 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] rounded-2xl bg-shyam text-white shadow-[0_12px_28px_-10px_rgba(27,42,107,.8)] pl-4 pr-5 h-12 text-sm font-medium flex items-center gap-2">
-        <Timer size={17} />Log time lost
-      </motion.button>
-
-      <BlockSheet open={sheet?.type === 'block'} block={sheet?.block} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onSave={save} />
-      <JapaSheet open={sheet?.type === 'japa'} day={day} target={target} onClose={() => setSheet(null)} onSave={save} />
-      <GayaSheet open={sheet?.type === 'gaya'} day={day} blockI={Math.max(0, Math.min(4, cur))} onClose={() => setSheet(null)} onSave={save} />
-      <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
+      <BlockSheet open={sheet?.type === 'block'} index={sheet?.index} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onChange={persist} />
+      <JapaSheet open={sheet?.type === 'japa'} day={day} target={target} profile={profile} onClose={() => setSheet(null)} onSave={save} />
+      <GayaSheet open={sheet?.type === 'gaya'} day={day} profile={profile} blockI={Math.max(0, Math.min(4, cur))} onClose={() => setSheet(null)} onSave={save} />
+      <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} profile={profile} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
+      <StartTimerSheet open={sheet?.type === 'timer'} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} />
+      <ScreenSheet open={sheet?.type === 'screen'} day={day} st={st} onClose={() => setSheet(null)} onSave={save} />
       <DiarySheet open={sheet?.type === 'diary'} day={day} onClose={() => setSheet(null)} onSave={save} />
     </div>
   )

@@ -48,9 +48,11 @@ export const fmtDateLong = s => { const d = parseIso(s); return `${DAYS[d.getDay
 export const dayShort = s => DAYS[parseIso(s).getDay()]
 
 /** Five blocks of the day, starting at wake time; the last one ends at bed time. */
-export function blocksFor(user) {
-  const w = toMin(user?.wake || '04:00') ?? 240
-  let b = toMin(user?.bed || '21:30') ?? 1290
+/** Five blocks of the day. If the day has its own wake / bed time (logged that day), they win
+ *  over the usual times in the profile, so each day's blocks start when you actually got up. */
+export function blocksFor(user, day = null) {
+  const w = toMin(day?.wakeAt) ?? toMin(user?.wake || '04:00') ?? 240
+  let b = toMin(day?.bedAt) ?? toMin(user?.bed || '21:30') ?? 1290
   if (b <= w) b += 1440
   const lastStart = w + 960
   const lastEnd = Math.max(b, lastStart + 60)
@@ -73,12 +75,26 @@ export function logicalNow(user, now = new Date()) {
 }
 
 /** Index of the block running now (0..4), -1 before the day, 5 after it ended. */
-export function currentBlock(user, now = new Date()) {
+export function currentBlock(user, now = new Date(), day = null) {
   const { mins } = logicalNow(user, now)
-  const bl = blocksFor(user)
+  const bl = blocksFor(user, day)
   if (mins < bl[0].start) return -1
   for (const b of bl) if (mins < b.end) return b.i
   return 5
 }
 
 export const fmtShort = fmtDur
+
+/** "HH:MM" typed for a logical day → minutes from that day's midnight (after-midnight times get +1440). */
+export function logicalMin(hhmm, user) {
+  const m = toMin(hhmm)
+  if (m == null) return null
+  const w = toMin(user?.wake || '04:00') ?? 240
+  const dayStart = ((w - 90) % 1440 + 1440) % 1440
+  return m < dayStart ? m + 1440 : m
+}
+/** Minutes since the logical day's midnight right now (may exceed 1440 after midnight). */
+export function nowLogicalMin(user, now = new Date()) { return logicalNow(user, now).mins }
+/** Epoch ms → minutes from midnight of a given ISO date (local time). */
+export function msToDayMin(ms, date) { return Math.round((ms - parseIso(date).getTime()) / 60000) }
+export const fmtClock = ms => { const d = new Date(ms); return fmtMin(d.getHours() * 60 + d.getMinutes()) }

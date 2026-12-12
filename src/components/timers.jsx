@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
+import { Square, Timer, Play, X } from 'lucide-react'
+import { runningTimers, stopTimer, cancelTimer, startTimer, elapsed, fmtElapsed } from '../lib/timers.js'
+import { activitiesFor, KINDS, TRIGGERS } from '../lib/catalog.js'
+import { logicalNow, fmtClock, fmtDur, fromMin } from '../lib/time.js'
+import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
+import { Ico } from './icons.jsx'
+
+export function useNow(ms = 1000) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t) }, [ms])
+  return now
+}
+
+/** Bar above the tab bar listing running timers, visible on every screen. */
+export function TimerBar({ st, profile, saveProfile, onSaved }) {
+  const now = useNow()
+  const timers = runningTimers(profile)
+  const [stopping, setStopping] = useState(null)
+  const { map } = useMemo(() => activitiesFor(profile), [profile])
+  if (!timers.length && !stopping) return null
+  const today = logicalNow(profile).date
+  const quickStop = async t => {
+    if (t.kind === 'lost' || t.date !== today || elapsed(t, now) > 4 * 3600e3) { setStopping(t); return }
+    const m = await stopTimer(st, saveProfile, profile, t.id)
+    toast(`${map[t.act]?.label || 'Timer'}: ${fmtDur(m)} added`); onSaved?.()
+  }
+  return (
+    <>
+      <div className="noprint fixed inset-x-0 z-40 bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] px-3 pointer-events-none">
+        <div className="max-w-lg mx-auto space-y-1.5">
+          <AnimatePresence>
+            {timers.map(t => {
+              const lost = t.kind === 'lost', a = map[t.act]
+              return (
+                <motion.div key={t.id} layout initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={spring}
+                  className={cx('pointer-events-auto flex items-center gap-3 rounded-2xl pl-3 pr-1.5 py-1.5 text-white shadow-[0_10px_28px_-10px_rgba(11,16,48,.7)]', lost ? 'bg-[linear-gradient(135deg,#e0445a,#b8263b)]' : 'bg-[linear-gradient(135deg,#1b2a6b,#2b3f97)]')}>
+                  <span className="relative flex w-2.5 h-2.5"><span className="absolute inline-flex h-full w-full rounded-full bg-white/70 animate-ping" /><span className="relative inline-flex rounded-full w-2.5 h-2.5 bg-white" /></span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[13px] font-medium truncate">{lost ? 'Time lost' : a?.label || 'Timer'}{t.date !== today && <span className="text-white/70"> · since {fmtClock(t.start)} yesterday</span>}</div>
+                    <div className="text-[11px] text-white/70">Started {fmtClock(t.start)}</div>
+                  </div>
+                  <span className="num text-[17px] font-semibold tabular-nums">{fmtElapsed(elapsed(t, now))}</span>
+                  <button onClick={() => quickStop(t)} className="h-9 px-3 rounded-xl bg-white/20 hover:bg-white/30 text-[13px] font-medium inline-flex items-center gap-1.5"><Square size={13} fill="currentColor" />Stop</button>
+                </motion.div>
+              )
+            })}
+          </AnimatePresence>
+        </div>
+      </div>
+      <StopSheet t={stopping} onClose={() => setStopping(null)} st={st} profile={profile} saveProfile={saveProfile} onSaved={onSaved} />
+    </>
+  )
+}
+
+/** Stop dialog: lets you choose the trigger (time lost) or correct a forgotten end time. */
+function StopSheet({ t, onClose, st, profile, saveProfile, onSaved }) {
+  const [trigger, setTrigger] = useState('other')
+  const [note, setNote] = useState('')
+  const [end, setEnd] = useState('')
+  const today = logicalNow(profile).date
+  useEffect(() => {
+    if (!t) return
+    setTrigger('other'); setNote('')
+    const long = t.date !== today || Date.now() - t.start > 4 * 3600e3
+    const e = new Date(long ? t.start + 30 * 60000 : Date.now())
+    setEnd(fromMin(e.getHours() * 60 + e.getMinutes()))
+  }, [t, today])
+  if (!t) return null
+  const lost = t.kind === 'lost'
+  const forgot = t.date !== today || Date.now() - t.start > 4 * 3600e3
+  const endMs = () => {
+    const [h, m] = end.split(':').map(Number)
+    const d = new Date(t.start); d.setHours(h, m, 0, 0)
+    if (d.getTime() < t.start) d.setDate(d.getDate() + 1)
+    return Math.min(d.getTime(), Date.now())
+  }
+  const save = async () => {
+    const m = await stopTimer(st, saveProfile, profile, t.id, { endMs: endMs(), trigger, note: note.trim() })
+    toast(`${fmtDur(m)} saved`); onClose(); onSaved?.()
+  }
+  return (
+    <Sheet open={!!t} onClose={onClose} title={lost ? 'Stop time-lost timer' : 'Stop timer'} subtitle={`Started ${fmtClock(t.start)}${t.date !== today ? ' yesterday' : ''}`}
+      footer={<div className="grid grid-cols-[auto_1fr] gap-2"><Btn kind="danger" onClick={async () => { await cancelTimer(saveProfile, profile, t.id); onClose() }}><X size={14} />Discard</Btn><Btn size="lg" onClick={save}>Save</Btn></div>}>
+      {forgot && <p className="text-[13px] rounded-xl bg-gold-soft border border-[#ecd9a6] p-3 mb-4">This timer ran for a long time. If you forgot to stop it, set when it really ended.</p>}
+      <Label>Ended at</Label>
+      <input type="time" className={cx(inputCls, 'mb-5')} value={end} onChange={e => setEnd(e.target.value)} />
+      {lost && <>
+        <Label>What took the time?</Label>
+        <div className="grid grid-cols-2 gap-1.5 mb-4">
+          {TRIGGERS.map(x => <Chip key={x.id} on={trigger === x.id} color="#e0445a" onClick={() => setTrigger(x.id)} className="justify-start"><Ico name={x.icon} size={15} className={trigger === x.id ? '' : 'text-mut'} />{x.label}</Chip>)}
+        </div>
+        <input className={inputCls} value={note} onChange={e => setNote(e.target.value)} placeholder="What happened? (optional)" />
+      </>}
+    </Sheet>
+  )
+}
+
+/** Big time-lost stopwatch for Today: one tap to start, one to stop. */
+export function LostStopwatch({ st, profile, saveProfile, totalToday, onSaved }) {
+  const now = useNow()
+  const t = runningTimers(profile).find(x => x.kind === 'lost')
+  const [stop, setStop] = useState(null)
+  return (
+    <>
+      <motion.button whileTap={{ scale: 0.97 }} onClick={() => (t ? setStop(t) : startTimer(saveProfile, profile, { kind: 'lost' }).then(() => toast('Time-lost timer started')))}
+        className={cx('w-full rounded-2xl p-4 flex items-center gap-4 text-left text-white shadow-[0_12px_28px_-14px_rgba(224,68,90,.9)]', t ? 'bg-[linear-gradient(135deg,#e0445a,#b8263b)]' : 'bg-[linear-gradient(135deg,#3a2140,#7a2e45)]')}>
+        <span className="w-12 h-12 rounded-2xl bg-white/15 grid place-items-center shrink-0">{t ? <Square size={18} fill="currentColor" /> : <Timer size={22} />}</span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-[15px] font-semibold">{t ? 'Time is being lost…' : 'Something pulled me away'}</span>
+          <span className="block text-[12px] text-white/75">{t ? `Since ${fmtClock(t.start)} · tap to stop` : 'Tap to start the time-lost timer (phone call, visitor, scrolling…)'}</span>
+        </span>
+        <span className="text-right shrink-0">
+          {t ? <span className="num text-[22px] font-semibold">{fmtElapsed(elapsed(t, now))}</span> : <><span className="block text-[11px] text-white/70">Today</span><span className="num text-[17px] font-semibold">{fmtDur(totalToday)}</span></>}
+        </span>
+      </motion.button>
+      <StopSheet t={stop} onClose={() => setStop(null)} st={st} profile={profile} saveProfile={saveProfile} onSaved={onSaved} />
+    </>
+  )
+}
+
+/** Pick an activity and start its timer. */
+export function StartTimerSheet({ open, onClose, profile, saveProfile }) {
+  const { visible } = useMemo(() => activitiesFor(profile), [profile])
+  const go = async a => { await startTimer(saveProfile, profile, { act: a.id }); toast(`${a.label} timer started`); onClose() }
+  return (
+    <Sheet open={open} onClose={onClose} title="Start a timer" subtitle="The time goes into the right block automatically when you stop it">
+      {Object.entries(KINDS).filter(([k]) => k !== 'waste').map(([k, v]) => (
+        <div key={k} className="mb-4">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-mut mb-2"><span className="w-1.5 h-1.5 rounded-full" style={{ background: v.color }} />{v.label}</div>
+          <div className="flex flex-wrap gap-1.5">{visible.filter(a => a.kind === k).map(a => <Chip key={a.id} onClick={() => go(a)}><Play size={12} className="text-mut" /><Ico name={a.icon} size={15} className="text-mut" />{a.label}</Chip>)}</div>
+        </div>
+      ))}
+      <p className="text-xs text-mut">For interruptions, use the red “Something pulled me away” timer on Today.</p>
+    </Sheet>
+  )
+}
