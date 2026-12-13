@@ -4,7 +4,7 @@ import { Minus, Plus, Pencil, X, Check, Trash2, RotateCcw, Play } from 'lucide-r
 import { KINDS, TRIGGERS, JAPA_QUALITY, japaStars, activitiesFor, DEFAULT_ACTIVITIES, PRABHUPADA } from '../lib/catalog.js'
 import { fmtDur, toMin, fmtMin, fromMin, logicalMin, nowLogicalMin } from '../lib/time.js'
 import { dayBlocks, addEntry, removeEntry, placeMinutes, suggestStart, carve, TRIGGER_ACT } from '../lib/ledger.js'
-import { startTimer } from '../lib/timers.js'
+import { switchNow } from '../lib/timers.js'
 import { Sheet, Btn, Chip, Stepper, Rating, Field, Label, inputCls, cx, Stars, toast, spring, Segmented } from './ui.jsx'
 import { Ico } from './icons.jsx'
 
@@ -21,7 +21,7 @@ export function MinInput({ value, onCommit, className, label }) {
 
 const SRC = { timer: 'Timer', range: 'From–to', japa: 'Japa log', lecture: 'Lecture log', gaya: 'Time lost' }
 
-export function BlockSheet({ open, onClose, index, day, onChange, profile, saveProfile }) {
+export function BlockSheet({ open, onClose, index, day, onChange, profile, saveProfile, st }) {
   const [q, setQ] = useState(null)
   const [note, setNote] = useState('')
   const [edit, setEdit] = useState(false)
@@ -185,7 +185,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
               {err && <p className="text-[13px] text-bad mt-3">{err}</p>}
               <div className="mt-4">
                 {mode === 'timer'
-                  ? <Btn className="w-full" onClick={async () => { await startTimer(saveProfile, profile, { act: pick.id }); toast(`${pick.label} timer started`); setPick(null) }}><Play size={14} />Start {pick.label} timer</Btn>
+                  ? <Btn className="w-full" onClick={async () => { const a = pick; setPick(null); try { const r = await switchNow(st, saveProfile, profile, a.id); if (!r.busy) toast(r.kept ? `${a.label} is already running` : `${a.label} started${r.prev ? ' · previous activity saved' : ''}`) } catch (e) { toast(`Could not start: ${e?.message || e}`) } }}><Play size={14} />Start {pick.label} timer</Btn>
                   : <Btn className="w-full" onClick={addNow}><Plus size={15} />Add {pick.label}</Btn>}
               </div>
             </div>

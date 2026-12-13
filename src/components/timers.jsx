@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Square, Timer, Play, X } from 'lucide-react'
-import { runningTimers, stopTimer, cancelTimer, startTimer, elapsed, fmtElapsed } from '../lib/timers.js'
+import { runningTimers, stopTimer, cancelTimer, startTimer, switchNow, elapsed, fmtElapsed } from '../lib/timers.js'
 import { activitiesFor, KINDS, TRIGGERS } from '../lib/catalog.js'
 import { logicalNow, fmtClock, fmtDur, fromMin } from '../lib/time.js'
 import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
@@ -31,24 +31,44 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   useEffect(() => {
     const open = id => { const t = (timersRef.current || []).find(x => x.id === id); if (t) setStopping(t) }
     const q = new URLSearchParams(location.search)
-    if (q.get('stop')) { setTimeout(() => open(q.get('stop')), 600); history.replaceState(null, '', location.pathname + location.hash) }
+    if (q.get('stop')) {
+      const id = q.get('stop'); let n = 0
+      const tryOpen = () => { if ((timersRef.current || []).some(x => x.id === id)) open(id); else if (n++ < 20) setTimeout(tryOpen, 300) }
+      setTimeout(tryOpen, 300); history.replaceState(null, '', location.pathname + location.hash)
+    }
     const onMsg = e => e.data?.type === 'stopTimer' && open(e.data.id)
     navigator.serviceWorker?.addEventListener('message', onMsg)
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
   }, [])
-  if (!timers.length && !stopping) return null
+  const actTimers = all.filter(t => t.kind !== 'lost').sort((a, b) => a.start - b.start)
+  const extra = actTimers.length > 1
+  if (!timers.length && !stopping && !extra) return null
   const today = logicalNow(profile).date
+  const keepOne = async () => {
+    try { await switchNow(st, saveProfile, profile, actTimers[0].act); toast(`Kept ${map[actTimers[0].act]?.label}. The extra timers were removed.`); onSaved?.() }
+    catch (e) { toast(`Could not fix: ${e?.message || e}`) }
+  }
+  const shown = extra ? timers.filter(t => t.kind === 'lost') : timers
   const quickStop = async t => {
     if (t.kind === 'lost' || t.date !== today || elapsed(t, now) > 4 * 3600e3) { setStopping(t); return }
-    const m = await stopTimer(st, saveProfile, profile, t.id)
-    toast(`${map[t.act]?.label || 'Timer'}: ${fmtDur(m)} added`); onSaved?.()
+    try {
+      const m = await stopTimer(st, saveProfile, profile, t.id)
+      toast(`${map[t.act]?.label || 'Timer'}: ${fmtDur(m)} added`); onSaved?.()
+    } catch (e) { console.error(e); toast(`Could not stop: ${e?.message || e}`) }
   }
   return (
     <>
       <div className="noprint fixed inset-x-0 z-40 bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] px-3 pointer-events-none">
         <div className="max-w-lg mx-auto space-y-1.5">
+          {extra && (
+            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="pointer-events-auto rounded-2xl bg-white/95 backdrop-blur-md ring-1 ring-line shadow-[0_10px_28px_-10px_rgba(11,16,48,.45)] p-3">
+              <div className="text-[13px] font-semibold">{actTimers.length} activity timers are running</div>
+              <p className="text-[12px] text-mut mt-0.5">You can do only one thing at a time. Keep the first one and remove the rest? Nothing is counted twice.</p>
+              <Btn className="w-full mt-2" onClick={keepOne}>Keep {map[actTimers[0].act]?.label} (since {fmtClock(actTimers[0].start)})</Btn>
+            </motion.div>
+          )}
           <AnimatePresence>
-            {timers.map(t => {
+            {shown.map(t => {
               const lost = t.kind === 'lost', a = map[t.act]
               return (
                 <motion.div key={t.id} layout initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={spring}
@@ -76,6 +96,7 @@ function StopSheet({ t, onClose, st, profile, saveProfile, onSaved }) {
   const [trigger, setTrigger] = useState('other')
   const [note, setNote] = useState('')
   const [end, setEnd] = useState('')
+  const [busy, setBusy] = useState(false)
   const today = logicalNow(profile).date
   useEffect(() => {
     if (!t) return
@@ -94,12 +115,17 @@ function StopSheet({ t, onClose, st, profile, saveProfile, onSaved }) {
     return Math.min(d.getTime(), Date.now())
   }
   const save = async () => {
-    const m = await stopTimer(st, saveProfile, profile, t.id, { endMs: endMs(), trigger, note: note.trim() })
-    toast(`${fmtDur(m)} saved`); onClose(); onSaved?.()
+    if (busy) return
+    setBusy(true)
+    try {
+      const m = await stopTimer(st, saveProfile, profile, t.id, { endMs: endMs(), trigger, note: note.trim() })
+      toast(`${fmtDur(m)} saved`); onClose(); onSaved?.()
+    } catch (e) { console.error(e); toast(`Could not save: ${e?.message || e}`) }
+    setBusy(false)
   }
   return (
     <Sheet open={!!t} onClose={onClose} title={lost ? 'Stop time-lost timer' : 'Stop timer'} subtitle={`Started ${fmtClock(t.start)}${t.date !== today ? ' yesterday' : ''}`}
-      footer={<div className="grid grid-cols-[auto_1fr] gap-2"><Btn kind="danger" onClick={async () => { await cancelTimer(saveProfile, profile, t.id); onClose() }}><X size={14} />Discard</Btn><Btn size="lg" onClick={save}>Save</Btn></div>}>
+      footer={<div className="grid grid-cols-[auto_1fr] gap-2"><Btn kind="danger" onClick={async () => { await cancelTimer(saveProfile, profile, t.id); onClose() }}><X size={14} />Discard</Btn><Btn size="lg" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Btn></div>}>
       {forgot && <p className="text-[13px] rounded-xl bg-gold-soft border border-[#ecd9a6] p-3 mb-4">This timer ran for a long time. If you forgot to stop it, set when it really ended.</p>}
       <Label>Ended at</Label>
       <input type="time" className={cx(inputCls, 'mb-5')} value={end} onChange={e => setEnd(e.target.value)} />
@@ -138,9 +164,13 @@ export function LostStopwatch({ st, profile, saveProfile, totalToday, onSaved })
 }
 
 /** Pick an activity and start its timer. */
-export function StartTimerSheet({ open, onClose, profile, saveProfile }) {
+export function StartTimerSheet({ open, onClose, profile, saveProfile, st }) {
   const { visible } = useMemo(() => activitiesFor(profile), [profile])
-  const go = async a => { await startTimer(saveProfile, profile, { act: a.id }); toast(`${a.label} timer started`); onClose() }
+  const go = async a => {
+    onClose()
+    try { const r = await switchNow(st, saveProfile, profile, a.id); if (!r.busy) toast(r.kept ? `${a.label} is already running` : `${a.label} started${r.prev ? ' · previous activity saved' : ''}`) }
+    catch (e) { toast(`Could not start: ${e?.message || e}`) }
+  }
   return (
     <Sheet open={open} onClose={onClose} title="Start a timer" subtitle="The time goes into the right block automatically when you stop it">
       {Object.entries(KINDS).filter(([k]) => k !== 'waste').map(([k, v]) => (

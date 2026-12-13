@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Square, Sparkles, Mic, MicOff, Check, AlertTriangle } from 'lucide-react'
 import { activitiesFor, KINDS } from '../lib/catalog.js'
-import { nowTimer, switchNow, elapsed, fmtElapsed } from '../lib/timers.js'
+import { nowTimer, switchNow, runningTimers, elapsed, fmtElapsed } from '../lib/timers.js'
 import { fmtClock, fmtDur, fmtMin } from '../lib/time.js'
 import { generateReview } from '../lib/ai.js'
 import { fillPrompt, parseFill, applyFill } from '../lib/aifill.js'
@@ -28,15 +28,18 @@ export function NowCard({ st, profile, saveProfile, onSaved }) {
     if (busy) return
     setBusy(true)
     try {
-      const { saved, prev } = await switchNow(st, saveProfile, profile, act)
-      if (act && act !== prev?.act) saveProfile({ recentNow: [act, ...recent.filter(x => x !== act)].slice(0, 8) })
+      const before = nowTimer(profile)
+      if (act && before?.act === act && runningTimers(profile).filter(t => t.kind !== 'lost').length === 1) { setBusy(false); return }
+      const { saved, prev, kept, busy: skip } = await switchNow(st, saveProfile, profile, act)
+      if (skip) { setBusy(false); return }
+      if (act) saveProfile({ recentNow: [act, ...recent.filter(x => x !== act)].slice(0, 8) })
       const parts = []
       if (prev && saved) parts.push(`${map[prev.act]?.label}: ${fmtDur(saved)} saved`)
-      if (act && act !== prev?.act) parts.push(`${map[act]?.label} started`)
-      if (!act || act === prev?.act) parts.push('Stopped')
+      if (act) parts.push(kept ? `${map[act]?.label} continues` : `${map[act]?.label} started`)
+      else parts.push('Stopped')
       toast(parts.join(' · '))
       onSaved?.()
-    } catch (e) { console.error(e); toast('Could not save. Check your connection.') }
+    } catch (e) { console.error(e); toast(`Could not save: ${e?.message || 'check your connection'}`) }
     setBusy(false)
   }
 

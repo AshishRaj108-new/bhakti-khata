@@ -52,16 +52,31 @@ export const fmtElapsed = ms => {
 /** The "doing now" timer: only one runs at a time, and tapping another tag switches to it. */
 export const nowTimer = profile => runningTimers(profile).find(t => t.kind === 'now')
 
+let switching = false
+/**
+ * One activity clock at a time (the time-lost timer is separate).
+ * Starting an activity closes whatever activity was running; repeated taps while saving are ignored.
+ * Timers that started after the one being kept are fully covered by it, so they are discarded, not logged.
+ */
 export async function switchNow(st, saveProfile, profile, act) {
-  const cur = nowTimer(profile)
-  let p = profile, saved = 0
-  if (cur) {
-    // a tap within the first minute is treated as a mis-tap: nothing is logged
-    if (Date.now() - cur.start < 60000) await cancelTimer(saveProfile, p, cur.id)
-    else saved = await stopTimer(st, saveProfile, p, cur.id)
-    const timers = { ...(p.timers || {}) }; delete timers[cur.id]
-    p = { ...p, timers }
-  }
-  if (act && act !== cur?.act) await startTimer(saveProfile, p, { act, kind: 'now' })
-  return { saved, prev: cur }
+  if (switching) return { saved: 0, prev: null, busy: true }
+  switching = true
+  try {
+    const acts = runningTimers(profile).filter(t => t.kind !== 'lost').sort((a, b) => a.start - b.start)
+    const keep = act ? (acts.find(t => t.act === act && t.kind === 'now') || acts.find(t => t.act === act)) : null
+    let p = profile, saved = 0, prev = null
+    for (const t of acts) {
+      if (t === keep) continue
+      const covered = keep && t.start >= keep.start
+      if (covered || Date.now() - t.start < 60000) await cancelTimer(saveProfile, p, t.id)
+      else { saved += await stopTimer(st, saveProfile, p, t.id); prev = prev || t }
+      const timers = { ...(p.timers || {}) }; delete timers[t.id]; p = { ...p, timers }
+    }
+    if (keep && keep.kind !== 'now') {
+      const timers = { ...(p.timers || {}), [keep.id]: { ...keep, kind: 'now' } }
+      await saveProfile({ timers }); p = { ...p, timers }
+    }
+    if (act && !keep) await startTimer(saveProfile, p, { act, kind: 'now' })
+    return { saved, prev, kept: keep }
+  } finally { switching = false }
 }

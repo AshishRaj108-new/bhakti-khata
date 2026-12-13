@@ -5,7 +5,7 @@ import { getStore } from './lib/store.js'
 import { logicalNow } from './lib/time.js'
 import { registerSW } from './lib/notify.js'
 import { useCalendar } from './lib/useCalendar.js'
-import { Toaster, cx, spring, ease } from './components/ui.jsx'
+import { toast, Toaster, cx, spring, ease } from './components/ui.jsx'
 import { Feather } from './components/icons.jsx'
 import { DivineBackground } from './components/Background.jsx'
 import { TimerBar } from './components/timers.jsx'
@@ -62,6 +62,11 @@ export default function App() {
   }, [st, user])
   useEffect(() => { const f = () => setRoute(readHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { registerSW() }, [])
+  // a save the server refused (not just a slow one)
+  useEffect(() => {
+    const f = e => toast(`Could not save to your account (${e.detail || 'error'}). It is kept on this phone; check your connection.`)
+    addEventListener('bk-save-error', f); return () => removeEventListener('bk-save-error', f)
+  }, [])
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
     const f = e => { if (e.data?.type === 'open') { setIntent(e.data.intent); location.hash = '#/' } }

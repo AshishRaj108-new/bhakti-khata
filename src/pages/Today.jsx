@@ -315,12 +315,12 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
       </div>
 
-      <BlockSheet open={sheet?.type === 'block'} index={sheet?.index} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onChange={persist} />
+      <BlockSheet st={st} open={sheet?.type === 'block'} index={sheet?.index} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onChange={persist} />
       <JapaSheet open={sheet?.type === 'japa'} day={day} target={target} profile={profile} onClose={() => setSheet(null)} onSave={save} />
       <GayaSheet open={sheet?.type === 'gaya'} day={day} profile={profile} blockI={Math.max(0, Math.min(4, cur))} onClose={() => setSheet(null)} onSave={save} />
       <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} profile={profile} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
       <AiFillSheet open={sheet?.type === 'aifill'} st={st} profile={profile} day={day} date={date} onClose={() => setSheet(null)} onSave={save} />
-      <StartTimerSheet open={sheet?.type === 'timer'} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} />
+      <StartTimerSheet st={st} open={sheet?.type === 'timer'} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} />
       <ScreenSheet open={sheet?.type === 'screen'} day={day} st={st} onClose={() => setSheet(null)} onSave={save} />
       <DiarySheet open={sheet?.type === 'diary'} day={day} onClose={() => setSheet(null)} onSave={save} />
     </div>

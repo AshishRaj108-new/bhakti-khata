@@ -3,6 +3,16 @@
 import { firebaseConfig, DEMO } from '../config.js'
 import { addDays, iso, fromMin } from './time.js'
 
+/**
+ * Firestore writes land in the phone's local copy at once, but their promise waits for the server.
+ * On a slow or patchy connection that made buttons look stuck. So the app waits at most ~1 s:
+ * a quick failure is still reported; a slow write keeps syncing in the background.
+ */
+function quick(p) {
+  p.catch(e => { console.error(e); window.dispatchEvent(new CustomEvent('bk-save-error', { detail: e?.code || e?.message })) })
+  return Promise.race([p, new Promise(r => setTimeout(r, 1200))])
+}
+
 let impl = null
 
 /* ------------------------------ Demo ------------------------------ */
@@ -125,13 +135,13 @@ async function firebaseImpl() {
       const data = clean({ ...p, email: (auth.currentUser.email || '').toLowerCase() })
       if ('mentorEmail' in p) data.mentorEmail = (p.mentorEmail || '').trim().toLowerCase()
       // mergeFields replaces each given top-level field entirely (so removed timers / tags really disappear)
-      await F.setDoc(u(), data, { mergeFields: Object.keys(data) })
+      await quick(F.setDoc(u(), data, { mergeFields: Object.keys(data) }))
     },
     async getDay(date, uid) { const s = await F.getDoc(F.doc(u(uid), 'days', date)); return s.exists() ? s.data() : null },
     // live: every device sees a change within a second, so nobody edits an old copy
     watchProfile: cb => F.onSnapshot(u(), s => cb(s.exists() ? s.data() : null), e => console.error(e)),
     watchDay: (date, cb) => F.onSnapshot(F.doc(u(), 'days', date), s => cb(s.exists() ? s.data() : null), e => console.error(e)),
-    saveDay: (date, d) => F.setDoc(F.doc(u(), 'days', date), clean({ ...d, date })),
+    saveDay: (date, d) => quick(F.setDoc(F.doc(u(), 'days', date), clean({ ...d, date }))),
     async listDays(from, to, uid) {
       const q = F.query(F.collection(u(uid), 'days'), F.where(F.documentId(), '>=', from), F.where(F.documentId(), '<=', to))
       const s = await F.getDocs(q); const out = {}; s.forEach(d => (out[d.id] = d.data())); return out
