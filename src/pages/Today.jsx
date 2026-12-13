@@ -11,7 +11,7 @@ import { LostStopwatch, StartTimerSheet } from '../components/timers.jsx'
 import { ScreenSheet } from '../components/screen.jsx'
 import { NowCard, AiFillSheet } from '../components/now.jsx'
 import { TodoCard } from '../components/todos.jsx'
-import { dayBlocks, removeEntry } from '../lib/ledger.js'
+import { dayBlocks, removeEntry, trimTyped } from '../lib/ledger.js'
 import { runningTimers, nowTimer } from '../lib/timers.js'
 import { DayDial, MalaRing, skyFor } from '../components/daydial.jsx'
 import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
@@ -39,7 +39,9 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
     let live = true
     setLoading(true)
     st.getDay(date).then(d => { if (live) { setDay(d); setLoading(false) } }).catch(() => live && setLoading(false))
-    return () => { live = false }
+    // live: changes from a timer, another tab or another device appear here at once
+    const unsub = st.watchDay?.(date, d => { if (live) { setDay(d); setLoading(false) } })
+    return () => { live = false; unsub?.() }
   }, [st, date, reloadKey])
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   }
   const goodNight = async () => {
     const n = new Date(), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
-    await persist({ ...(day || {}), bedAt: hm })
+    await persist(trimTyped({ ...(day || {}), bedAt: hm }, profile))
     try { const t = addDays(date, 1); const nd = (await st.getDay(t)) || {}; await st.saveDay(t, { ...nd, sleptAt: hm }) } catch {}
     if (runningTimers(profile).length) toast('Good night. A timer is still running: stop it below.')
     else celebrate('Day complete', `${fmtDur(bhakti)} of devotion today. Good night.`)

@@ -48,15 +48,17 @@ export default function App() {
   useEffect(() => {
     if (!st || !user) return
     let l = true
-    st.getProfile().then(p => {
+    const take = p => {
       if (!l) return
       // migrate: earlier versions kept manual Ekādaśī dates in `ekadashi`
       if (p && !p.ekadashiManual && (p.ekadashi || []).length && !p.location) p = { ...p, ekadashiManual: p.ekadashi }
       setProfile(p || null)
-    }).catch(e => { console.error(e); l && setProfile(null) })
+    }
+    // live profile (timers, tags…) so a timer started on the phone shows on the laptop at once
+    const unsub = st.watchProfile ? st.watchProfile(take) : (st.getProfile().then(take).catch(e => { console.error(e); l && setProfile(null) }), null)
     st.getPhoto('photo').then(x => l && setPhoto(x)).catch(() => {})
     st.getPhoto('avatar').then(x => l && setAvatar(x)).catch(() => {})
-    return () => { l = false }
+    return () => { l = false; unsub?.() }
   }, [st, user])
   useEffect(() => { const f = () => setRoute(readHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { registerSW() }, [])

@@ -50,7 +50,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
     setPick(a); setErr(''); setMins(Math.min(30, Math.max(5, b.free || 30)))
     const s = suggestStart(day, b)
     const nowM = nowLogicalMin(profile)
-    setFrom(fromMin(s)); setTo(fromMin(Math.max(s + 5, Math.min(b.end, nowM > s ? nowM : s + 30))))
+    setFrom(fromMin(s)); setTo(fromMin(Math.max(s + 5, Math.min(b.end, nowM > s && nowM <= b.end ? nowM : s + 30))))
     setMode('min')
   }
   const addNow = async () => {
@@ -76,7 +76,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
     const cur = { ...(blocks[index] || { acts: {} }) }
     const acts = { ...(cur.acts || {}) }
     const others = b.total - (b.manual[act] || 0)
-    const room = index === 4 ? Infinity : Math.max(0, b.len - others)
+    const room = index === 4 && !day?.bedAt ? Infinity : Math.max(0, b.len - others)
     let val = Math.max(0, v), spill = 0
     if (val > room) { spill = val - room; val = room }
     if (val > 0) acts[act] = val; else delete acts[act]

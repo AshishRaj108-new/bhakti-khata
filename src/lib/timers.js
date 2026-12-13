@@ -26,7 +26,7 @@ export async function stopTimer(st, saveProfile, profile, id, { endMs = Date.now
     day = carve(day, start, end)
     const r = addEntry(day, { act, start, end, src: 'gaya', note }, profile)
     if (r.day) { day = r.day; saved = end - start }
-    day.gaya = [...(day.gaya || []), { t: trigger, min: end - start, note, at: Date.now(), timed: true, entry: r.entry?.id }]
+    if (!(day.gaya || []).some(g => g.timer === id)) day.gaya = [...(day.gaya || []), { t: trigger, min: end - start, note, at: Date.now(), timed: true, entry: r.entry?.id, timer: id }]
   } else {
     for (const [a, b] of freeParts(day, start, end)) {
       const r = addEntry(day, { act: t.act, start: a, end: b, src: 'timer' }, profile)

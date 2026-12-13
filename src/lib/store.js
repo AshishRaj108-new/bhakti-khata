@@ -128,6 +128,9 @@ async function firebaseImpl() {
       await F.setDoc(u(), data, { mergeFields: Object.keys(data) })
     },
     async getDay(date, uid) { const s = await F.getDoc(F.doc(u(uid), 'days', date)); return s.exists() ? s.data() : null },
+    // live: every device sees a change within a second, so nobody edits an old copy
+    watchProfile: cb => F.onSnapshot(u(), s => cb(s.exists() ? s.data() : null), e => console.error(e)),
+    watchDay: (date, cb) => F.onSnapshot(F.doc(u(), 'days', date), s => cb(s.exists() ? s.data() : null), e => console.error(e)),
     saveDay: (date, d) => F.setDoc(F.doc(u(), 'days', date), clean({ ...d, date })),
     async listDays(from, to, uid) {
       const q = F.query(F.collection(u(uid), 'days'), F.where(F.documentId(), '>=', from), F.where(F.documentId(), '<=', to))

@@ -18,7 +18,7 @@ export function dayBlocks(day, user) {
   // the last block runs until you actually sleep: time logged after the usual bedtime still counts
   const last = bl[bl.length - 1], lateEnd = Math.max(0, ...entries.map(e => e.end))
   if (!day?.bedAt && last && lateEnd > last.end) { last.end = Math.min(lateEnd, bl[0].start + 1440); last.len = last.end - last.start }
-  return bl.map(b => {
+  const out = bl.map(b => {
     const manual = { ...(day?.blocks?.[b.i]?.acts || {}) }
     const timed = {}
     for (const e of entries) {
@@ -34,6 +34,13 @@ export function dayBlocks(day, user) {
     const saved = !!day?.blocks?.[b.i]
     return { ...b, manual, timed, acts, kinds, total, timedTotal, free: Math.max(0, b.len - total), saved, filled: saved || timedTotal >= b.len * 0.5, q: day?.blocks?.[b.i]?.q ?? null, note: day?.blocks?.[b.i]?.note || '' }
   })
+  // Before "Good night", more typed time than the night block holds means you stayed up later:
+  // the block grows to hold it, but never past the next morning's wake-up.
+  const z = out[out.length - 1]
+  if (z && !day?.bedAt && z.total > z.len) {
+    z.end = Math.min(z.start + z.total, out[0].start + 1440); z.len = z.end - z.start; z.free = Math.max(0, z.len - z.total)
+  }
+  return out
 }
 
 /** Entries overlapping [start, end), except the one being edited. */
@@ -53,7 +60,32 @@ export function addEntry(day, entry, user) {
   const c = overlaps(day, e.start, e.end, e.id)
   if (c.length) return { conflict: c, error: `Overlaps with ${c.map(x => entryLabel(x, user)).join(', ')}. One moment can only be logged once.` }
   const entries = [...(day?.entries || []).filter(x => x.id !== e.id), e].sort((a, b) => a.start - b.start)
-  return { day: { ...(day || {}), entries }, entry: e }
+  return { day: trimTyped({ ...(day || {}), entries }, user, e.act), entry: e }
+}
+
+/**
+ * Typed minutes have no clock time, so they can describe the same real minutes as a timer.
+ * When exact entries push a block past its length, the typed minutes give way (same activity first),
+ * so a block never counts more time than it has.
+ */
+export function trimTyped(day, user, prefer = null) {
+  let blocks = null
+  for (const b of dayBlocks(day, user)) {
+    let over = b.total - b.len
+    const cur = day.blocks?.[b.i]
+    if (over <= 0 || !cur?.acts) continue
+    blocks = blocks || { ...day.blocks }
+    const acts = { ...cur.acts }
+    const order = Object.keys(acts).sort((x, y) => (x === prefer ? -1 : y === prefer ? 1 : acts[y] - acts[x]))
+    for (const k of order) {
+      if (over <= 0) break
+      const t = Math.min(acts[k], over)
+      acts[k] -= t; over -= t
+      if (!acts[k]) delete acts[k]
+    }
+    blocks[b.i] = { ...cur, acts }
+  }
+  return blocks ? { ...day, blocks } : day
 }
 
 export function removeEntry(day, id) {
@@ -75,7 +107,7 @@ export function placeMinutes(day, user, startIdx, act, minutes) {
   const dbs = dayBlocks(day, user)
   let left = minutes, i = startIdx
   while (left > 0 && i < 5) {
-    const room = i === 4 ? left : Math.max(0, dbs[i].free)
+    const room = i === 4 && !day?.bedAt ? left : Math.max(0, dbs[i].free)
     const put = Math.min(left, room)
     if (put > 0) {
       const b = { ...(blocks[i] || { acts: {} }) }
