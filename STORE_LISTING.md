@@ -4,7 +4,7 @@ Copy these into the PhonePe Appstore developer portal.
 
 **App name:** Bhakti Khata
 
-**Package ID (use the same everywhere, it can never change):** `app.web.bhaktikhata`
+**Package ID (use the same everywhere, it can never change):** `app.web.bhakti_khata.twa`
 
 **Category:** Lifestyle (or Productivity)
 

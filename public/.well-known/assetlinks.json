@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.web.bhakti_khata.twa",
+      "sha256_cert_fingerprints": [
+        "F7:A2:2D:4B:78:DF:F7:36:29:66:AE:94:82:24:0B:AE:C8:4F:8F:2A:4A:2C:62:38:A9:68:52:2F:B5:50:8D:77"
+      ]
+    }
+  }
+]
