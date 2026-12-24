@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { buzz } from '../lib/catalog.js'
-import { motion, AnimatePresence, animate, useInView, useReducedMotion } from 'motion/react'
+import { motion, AnimatePresence, animate, useInView, useReducedMotionConfig as useReducedMotion } from 'motion/react'
 import { X, Minus, Plus, Star } from 'lucide-react'
 
 export const cx = (...a) => a.filter(Boolean).join(' ')
@@ -17,10 +17,11 @@ export function Card({ className, children, delay = 0, as = 'div', ...p }) {
   const M = motion[as] || motion.div
   const ref = useRef(null)
   const seen = useInView(ref, { once: true, margin: '0px 0px -30px 0px' })
+  const reduceCards = useReducedMotion()
   const [slot, setSlot] = useState(null)
   useEffect(() => { if (seen && slot == null) setSlot(nextSlot()) }, [seen, slot])
   return (
-    <M ref={ref} initial={{ opacity: 0, y: 22 }} animate={slot != null ? { opacity: 1, y: 0 } : undefined} transition={{ duration: 0.6, ease: easeOut, delay: delay + (slot || 0) * 0.09 }}
+    <M ref={ref} initial={reduceCards ? false : { opacity: 0, y: 22 }} animate={slot != null ? { opacity: 1, y: 0 } : undefined} transition={{ duration: 0.6, ease: easeOut, delay: delay + (slot || 0) * 0.09 }}
       whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 26 } }} whileTap={p.onClick ? { scale: 0.985 } : undefined}
       className={cx('rounded-2xl bg-white/[0.88] border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)] transition-shadow duration-300 hover:shadow-[0_2px_4px_rgba(20,26,51,0.05),0_22px_44px_-16px_rgba(27,42,107,0.32)] hover:ring-shyam/15', className)} {...p}>
       {children}

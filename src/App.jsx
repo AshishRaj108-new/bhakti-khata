@@ -65,6 +65,9 @@ export default function App() {
     return () => { l = false; unsub?.() }
   }, [st, user])
   useEffect(() => { const f = () => setRoute(readHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  // Smooth mode (Profile): fewer moving parts for older phones
+  const lite = !!profile?.lite
+  useEffect(() => { document.documentElement.classList.toggle('bk-lite', lite) }, [lite])
   useEffect(() => { registerSW() }, [])
   // fetch the other tabs while the phone is idle, so switching tabs is instant
   useEffect(() => { const t = setTimeout(() => { loadAnalysis(); loadHistory(); loadSettings() }, 2500); return () => clearTimeout(t) }, [])
@@ -113,7 +116,7 @@ export default function App() {
   else if (!profile?.onboarded) screen = <Onboarding key="onb" st={st} user={user} onDone={setProfile} />
   else if (!date) screen = <Splash key="splash2" />
 
-  if (screen) return <MotionConfig reducedMotion="user"><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /><PageWipe /></MotionConfig>
+  if (screen) return <MotionConfig reducedMotion={lite ? 'always' : 'user'}><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /><PageWipe /></MotionConfig>
 
   const [base, sub] = route.split('/')
   let page
@@ -125,7 +128,7 @@ export default function App() {
   const active = base === 'mentor' ? 'settings' : (base || 'today')
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={lite ? 'always' : 'user'}>
       <div className="min-h-dvh">
         <DivineBackground />
         <AnimatePresence mode="wait">

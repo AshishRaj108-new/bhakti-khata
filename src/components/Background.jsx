@@ -39,7 +39,7 @@ export function DivineBackground() {
         @keyframes bk-rise { 0% { transform: translateY(110vh) rotate(-10deg); opacity: 0 } 10% { opacity: 1 } 90% { opacity: 1 } 100% { transform: translateY(-30vh) rotate(25deg); opacity: 0 } }
         @keyframes bk-twinkle { 0%,100% { opacity: .15; transform: scale(.7) } 50% { opacity: .9; transform: scale(1.15) } }
       `}</style>
-      <style>{`@media (prefers-reduced-motion: reduce) { .bk-bg * { animation: none !important } }`}</style>
+      <style>{`@media (prefers-reduced-motion: reduce) { .bk-bg * { animation: none !important } } .bk-lite .bk-bg * { animation: none !important }`}</style>
       <div className="absolute inset-0 bg-[linear-gradient(180deg,#f5f7ff_0%,#f6f7fb_40%,#fbf8f1_100%)]" />
       {/* colour fields */}
       <div className="absolute -top-[10vh] -left-[20vw] w-[80vw] h-[80vw] max-w-[640px] max-h-[640px] rounded-full opacity-[0.5]" style={{ background: 'radial-gradient(circle, #6d83f2, transparent 70%)', willChange: 'transform', animation: 'bk-drift1 22s ease-in-out infinite' }} />

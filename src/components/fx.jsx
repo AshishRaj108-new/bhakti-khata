@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } from 'motion/react'
+import { motion, AnimatePresence, useReducedMotionConfig as useReducedMotion, useScroll, useTransform } from 'motion/react'
 
 const out = [0.16, 1, 0.3, 1] // ease-out used by all effects
 
@@ -59,8 +59,9 @@ function Word({ w, p, range }) {
 
 /** Parallax: moves a layer at a fraction of the scroll speed. */
 export function Parallax({ speed = 0.3, children, className }) {
+  const reduce = useReducedMotion()
   const { scrollY } = useScroll()
-  const y = useTransform(scrollY, v => v * speed)
+  const y = useTransform(scrollY, v => (reduce ? 0 : v * speed))
   return <motion.div className={className} style={{ y }}>{children}</motion.div>
 }
 

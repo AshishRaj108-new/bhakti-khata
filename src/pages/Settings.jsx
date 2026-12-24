@@ -169,6 +169,18 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
           </div>}
         </Card>
 
+        <SectionTitle sub="For older or slower phones">Smooth mode</SectionTitle>
+        <Card className="p-4 flex items-center gap-3">
+          <div className="flex-1">
+            <div className="text-sm font-medium">Fewer animations</div>
+            <p className="text-[12px] text-mut mt-0.5">Stops the moving background, card entrances and scroll effects. The app looks the same, just steadier.</p>
+          </div>
+          <button role="switch" aria-checked={!!profile.lite} aria-label="Smooth mode" onClick={() => saveProfile({ lite: !profile.lite })}
+            className={cx('relative w-12 h-7 rounded-full transition-colors shrink-0', profile.lite ? 'bg-good' : 'bg-line')}>
+            <span className={cx('absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all', profile.lite ? 'left-[22px]' : 'left-0.5')} />
+          </button>
+        </Card>
+
         <SectionTitle sub="Tap a tag, then pick its colour. It is used everywhere in the app.">Tag colours</SectionTitle>
         <Card className="p-4">
           {Object.entries(KINDS).map(([k, v]) => {
