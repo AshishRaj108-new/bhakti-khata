@@ -6,8 +6,10 @@ import { dayBlocks } from '../lib/ledger.js'
 import { dayFilled, monthName, dayName } from '../lib/analysis.js'
 import { logicalNow, parseIso, iso, fmtDateLong, fmtDur } from '../lib/time.js'
 import { Card, Empty, cx, PageHeader, SectionTitle, ease } from '../components/ui.jsx'
+import { useT } from '../lib/i18n.js'
 
 export default function History({ st, profile, onOpenDay, cal }) {
+  const t = useT()
   const [all, setAll] = useState(null)
   const today = logicalNow(profile).date
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -31,7 +33,7 @@ export default function History({ st, profile, onOpenDay, cal }) {
 
   return (
     <div className="pb-28">
-      <PageHeader eyebrow="History" title="Calendar" />
+      <PageHeader eyebrow={t('page.history')} title={t('nav.calendar')} />
       <div className="px-4">
         <Card className="p-4 overflow-hidden">
           <div className="flex items-center justify-between mb-4">

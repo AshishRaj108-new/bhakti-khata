@@ -9,9 +9,18 @@ import { addDays, iso, fromMin } from './time.js'
  * a quick failure is still reported; a slow write keeps syncing in the background.
  */
 function quick(p) {
+  pending++; tell()
   p.catch(e => { console.error(e); window.dispatchEvent(new CustomEvent('bk-save-error', { detail: e?.code || e?.message })) })
+    .finally(() => { pending = Math.max(0, pending - 1); tell() })
   return Promise.race([p, new Promise(r => setTimeout(r, 1200))])
 }
+
+/* Sync status for the little "Saved / Saving / Offline" pill. */
+let pending = 0
+const syncers = new Set()
+const tell = () => { const s = { pending, online: navigator.onLine }; syncers.forEach(cb => cb(s)) }
+if (typeof window !== 'undefined') { addEventListener('online', tell); addEventListener('offline', tell) }
+export function onSync(cb) { syncers.add(cb); cb({ pending, online: navigator.onLine }); return () => syncers.delete(cb) }
 
 let impl = null
 
@@ -55,6 +64,12 @@ function demoImpl() {
     async listMentees() { return [] },
     async saveToken() {},
     async resetDemo() { for (const k of ls.keys('')) if (k !== 'signed') ls.del(k) },
+    signInMethod: () => 'demo',
+    async reauth() {},
+    async deleteAccount() { for (const k of ls.keys('')) ls.del(k); signed = false; emit() },
+    async restore(b) { if (b.profile) ls.set('profile', { ...(ls.get('profile') || {}), ...b.profile }); for (const [d, v] of Object.entries(b.days || {})) ls.set('day:' + d, v); for (const r of b.reviews || []) ls.set('review:' + r.id, r); for (const r of b.insights || []) ls.set('insight:' + r.id, r) },
+    async sendFeedback(f) { console.info('feedback (demo)', f) },
+    async reportError() {},
     seedDemo,
   }
 }
@@ -163,6 +178,42 @@ async function firebaseImpl() {
     },
     async saveToken(token, extra = {}) { await F.setDoc(u(), { ...clean(extra), fcmTokens: F.arrayUnion(token) }, { merge: true }) },
     async removeTokens() { await F.setDoc(u(), { fcmTokens: [] }, { merge: true }) },
+
+    /** 'google' or 'password': how this account signs in (to ask for the right re-check before deleting). */
+    signInMethod: () => (auth.currentUser?.providerData || []).some(p => p.providerId === 'google.com') ? 'google' : 'password',
+    async reauth(password) {
+      const user = auth.currentUser
+      if ((user.providerData || []).some(p => p.providerId === 'google.com')) await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider())
+      else await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, password))
+    },
+    /** Deletes every document of this user, then the sign-in account itself. Call reauth() first. */
+    async deleteAccount() {
+      const uid = me()
+      for (const sub of ['days', 'reviews', 'insights', 'meta']) {
+        const s = await F.getDocs(F.collection(u(uid), sub))
+        for (let i = 0; i < s.docs.length; i += 400) {
+          const b = F.writeBatch(db); s.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit()
+        }
+      }
+      await F.deleteDoc(u(uid))
+      await A.deleteUser(auth.currentUser)
+    },
+    /** Puts a downloaded backup back: profile fields, days, reviews and insights (same ids are replaced). */
+    async restore(b) {
+      const { email, fcmTokens, notified, snooze, snoozeKey, ...prof } = b.profile || {}
+      if (Object.keys(prof).length) await F.setDoc(u(), clean(prof), { merge: true })
+      const writes = [
+        ...Object.entries(b.days || {}).map(([d, v]) => [F.doc(u(), 'days', d), clean({ ...v, date: d })]),
+        ...(b.reviews || []).map(({ id, ...r }) => [F.doc(u(), 'reviews', id), clean(r)]),
+        ...(b.insights || []).map(({ id, ...r }) => [F.doc(u(), 'insights', id), clean(r)]),
+      ]
+      for (let i = 0; i < writes.length; i += 400) {
+        const bt = F.writeBatch(db); writes.slice(i, i + 400).forEach(([ref, v]) => bt.set(ref, v)); await bt.commit()
+      }
+    },
+    /** Feedback and error reports go to collections only the developer can read (Firebase console). */
+    sendFeedback: f => F.addDoc(F.collection(db, 'feedback'), clean({ ...f, uid: me() || null, at: Date.now() })),
+    reportError: r => F.addDoc(F.collection(db, 'errorReports'), clean({ ...r, uid: me() || null, at: Date.now() })),
   }
 }
 

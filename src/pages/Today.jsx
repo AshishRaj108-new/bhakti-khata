@@ -17,10 +17,12 @@ import { DayDial, DayDialZoom, MalaRing, skyFor } from '../components/daydial.js
 import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
+import { useT } from '../lib/i18n.js'
 
 const sum = a => a.reduce((x, y) => x + (y || 0), 0)
 
 export default function Today({ st, profile, saveProfile, photo, avatar, date, setDate, intent, clearIntent, go, cal, reloadKey }) {
+  const t = useT()
   const [day, setDay] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dialOpen, setDialOpen] = useState(false)
@@ -149,21 +151,21 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
 
       <div className="px-4 -mt-10 relative">
         {/* Summary */}
-        <Card className="grid grid-cols-3 divide-x divide-line">
-          <Metric label="Devotion" color={KINDS.bhakti.color}><CountUp value={bhakti} format={v => fmtDur(v)} /></Metric>
-          <Metric label="Japa" color="#c99a2e"><CountUp value={j?.rounds || 0} format={v => Math.round(v)} /><span className="text-mut font-medium text-base">/{target}</span></Metric>
-          <Metric label="Time lost" color={KINDS.waste.color}><CountUp value={waste} format={v => fmtDur(v)} /></Metric>
+        <Card data-tour="summary" className="grid grid-cols-3 divide-x divide-line">
+          <Metric label={t('today.devotion')} color={KINDS.bhakti.color}><CountUp value={bhakti} format={v => fmtDur(v)} /></Metric>
+          <Metric label={t('today.japa')} color="#c99a2e"><CountUp value={j?.rounds || 0} format={v => Math.round(v)} /><span className="text-mut font-medium text-base">/{target}</span></Metric>
+          <Metric label={t('today.lost')} color={KINDS.waste.color}><CountUp value={waste} format={v => fmtDur(v)} /></Metric>
         </Card>
 
         {isToday && <NowCard st={st} profile={profile} saveProfile={saveProfile} onSaved={() => st.getDay(date).then(setDay)} />}
         {isToday && (
-          <div className="mt-3"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
+          <div className="mt-3" data-tour="lost"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
         )}
         {isToday && !loading && ((!day?.wakeAt && ln.mins < (toMin(profile.wake || '04:00') ?? 240) + 360) || (day?.wakeAt && !day?.bedAt && cur >= 3)) && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
             {!day?.wakeAt
-              ? <Btn kind="gold" size="lg" className="w-full" onClick={wakeUp}><Sunrise size={17} />I’m up: start today’s blocks now</Btn>
-              : <Btn kind="primary" size="lg" className="w-full" onClick={goodNight}><Moon size={17} />Good night: close today at {fmt12(`${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`)}</Btn>}
+              ? <Btn kind="gold" size="lg" className="w-full" onClick={wakeUp}><Sunrise size={17} />{t('today.imUp')}</Btn>
+              : <Btn kind="primary" size="lg" className="w-full" onClick={goodNight}><Moon size={17} />{t('today.goodNight', { t: fmt12(`${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`) })}</Btn>}
           </motion.div>
         )}
 
@@ -203,7 +205,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         {/* Verse */}
         <Card className="mt-3 p-5 relative overflow-hidden" delay={0.05}>
           <div className="absolute -right-8 -bottom-10 w-28 opacity-[0.07] pointer-events-none"><Feather className="w-full h-auto" /></div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">Verse of the day</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{t('today.verse')}</div>
           {myQuote ? (
             <>
               <p className="text-[15px] leading-relaxed mt-2 text-ink">“{myQuote.text}”</p>
@@ -219,16 +221,16 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
 
         {/* Blocks */}
-        <SectionTitle sub={isToday ? 'Your 24 hours at a glance. The gold hand is now.' : 'That day’s 24 hours at a glance'}>Your day</SectionTitle>
-        <Card className="p-4 cursor-pointer" onClick={() => setDialOpen(true)}>
+        <SectionTitle sub={isToday ? t('today.yourDaySub') : t('today.yourDaySubPast')}>{t('today.yourDay')}</SectionTitle>
+        <Card data-tour="dial" className="p-4 cursor-pointer" onClick={() => setDialOpen(true)}>
           {!dialOpen && <motion.div layoutId="day-dial"><DayDial day={day} profile={profile} isToday={isToday} nowMin={ln.mins} size={176} /></motion.div>}
           {dialOpen && <div className="h-[176px]" />}
-          <div className="text-[11px] text-mut text-center mt-2">Tap to open</div>
+          <div className="text-[11px] text-mut text-center mt-2">{t('today.tapOpen')}</div>
         </Card>
         <DayDialZoom open={dialOpen} onClose={() => setDialOpen(false)} day={day} profile={profile} isToday={isToday} nowMin={ln.mins} onFill={() => setSheet({ type: 'aifill' })} />
 
-        <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />AI fill</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn></div>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
-        <Card className="divide-y divide-line overflow-hidden">
+        <SectionTitle sub={day?.wakeAt ? t('today.fromWake', { t: fmt12(day.wakeAt) }) : t('today.fromUsual', { t: fmt12(profile.wake || '04:00') })} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />{t('today.aiFill')}</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />{t('today.timer')}</Btn></div>}>{t('today.blocks')} <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
+        <Card data-tour="blocks" className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
             <motion.button key={b.i} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.35, ease }}
               className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-line2/60 transition-colors" onClick={() => setSheet({ type: 'block', index: b.i })}>
@@ -252,8 +254,8 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
 
         {/* Japa */}
-        <SectionTitle>Japa</SectionTitle>
-        <Card className="p-4 flex items-center gap-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'japa' })}>
+        <SectionTitle>{t('today.japa')}</SectionTitle>
+        <Card data-tour="japa" className="p-4 flex items-center gap-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'japa' })}>
           <MalaRing value={j?.rounds || 0} max={target} />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{j?.rounds ? `${j.rounds} of ${target} rounds` : 'Not logged yet'}</div>
@@ -263,7 +265,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </Card>
 
         {/* Lectures */}
-        <SectionTitle sub="Classes and lectures you heard today" right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'lecture' })}><Plus size={14} />Add</Btn>}>Lectures</SectionTitle>
+        <SectionTitle sub={t('today.lecturesSub')} right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'lecture' })}><Plus size={14} />{t('common.add')}</Btn>}>{t('today.lectures')}</SectionTitle>
         <Card className={cx(lectures.length ? 'divide-y divide-line' : 'p-4')}>
           {lectures.length ? lectures.map((l, k) => (
             <div key={k} className="flex items-start gap-3 px-4 py-3.5">
@@ -275,11 +277,11 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
               </button>
               <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...removeEntry(day, l.entry), lectures: lectures.filter((_, i) => i !== k) })}><X size={15} /></button>
             </div>
-          )) : <p className="text-[13px] text-mut">Who did you hear today: Śrīla Prabhupāda or another speaker? Add the lecture and one key learning.</p>}
+          )) : <p className="text-[13px] text-mut">{t('today.lecturesEmpty')}</p>}
         </Card>
 
         {/* Time lost */}
-        <SectionTitle right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'gaya' })}><Plus size={14} />Add</Btn>}>Time lost</SectionTitle>
+        <SectionTitle right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'gaya' })}><Plus size={14} />{t('common.add')}</Btn>}>{t('today.lost')}</SectionTitle>
         <Card className={cx((day?.gaya || []).length ? 'divide-y divide-line' : 'p-4')}>
           {(day?.gaya || []).length ? day.gaya.map((g, k) => (
             <div key={k} className="flex items-center gap-3 px-4 py-3 text-sm">
@@ -288,11 +290,11 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
               <span className="num font-medium">{fmtDur(g.min)}</span>
               <button className="text-faint hover:text-ink w-7 h-7 grid place-items-center rounded-lg hover:bg-line2" aria-label="Remove" onClick={() => save({ ...removeEntry(day, g.entry), gaya: day.gaya.filter((_, i) => i !== k) })}><X size={15} /></button>
             </div>
-          )) : <p className="text-[13px] text-mut">Nothing logged. Use the button below whenever you notice time slipping away.</p>}
+          )) : <p className="text-[13px] text-mut">{t('today.lostEmpty')}</p>}
         </Card>
 
         {/* Screen time */}
-        <SectionTitle sub="From Digital Wellbeing / Screen Time" right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'screen' })}>{day?.screen ? <><Pencil size={13} />Edit</> : <><Plus size={14} />Add</>}</Btn>}>Screen time</SectionTitle>
+        <SectionTitle sub={t('today.screenSub')} right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'screen' })}>{day?.screen ? <><Pencil size={13} />{t('common.edit')}</> : <><Plus size={14} />{t('common.add')}</>}</Btn>}>{t('today.screen')}</SectionTitle>
         <Card className="p-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'screen' })}>
           {day?.screen?.total ? (
             <div className="flex items-center gap-4">
@@ -302,11 +304,11 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
                 <div className="text-[12px] text-mut truncate">{(day.screen.apps || []).slice(0, 3).map(a => `${a.name} ${fmtDur(a.min)}`).join(' · ') || 'No apps listed'}</div>
               </div>
             </div>
-          ) : <p className="text-[13px] text-mut">Add today’s screen time. Upload a screenshot and the free AI reads it, or type it in.</p>}
+          ) : <p className="text-[13px] text-mut">{t('today.screenEmpty')}</p>}
         </Card>
 
         {/* Reflection */}
-        <SectionTitle right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'diary' })}><Pencil size={13} />Write</Btn>}>Daily reflection</SectionTitle>
+        <SectionTitle right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'diary' })}><Pencil size={13} />{t('common.write')}</Btn>}>{t('today.reflection')}</SectionTitle>
         <Card className="p-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'diary' })}>
           {day?.diary || day?.title ? (
             <>
@@ -317,7 +319,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
                 {day.kaash && <span>I wish: {day.kaash}</span>}
               </div>
             </>
-          ) : <p className="text-[13px] text-mut">Before sleeping, give the day a name and write one paragraph about it.</p>}
+          ) : <p className="text-[13px] text-mut">{t('today.reflectionEmpty')}</p>}
         </Card>
       </div>
 

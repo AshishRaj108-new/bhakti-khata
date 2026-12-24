@@ -7,6 +7,7 @@ import { dayBlocks, addEntry, removeEntry, placeMinutes, suggestStart, carve, TR
 import { switchNow } from '../lib/timers.js'
 import { Sheet, Btn, Chip, Stepper, Rating, Field, Label, inputCls, cx, Stars, toast, spring, Segmented } from './ui.jsx'
 import { Ico } from './icons.jsx'
+import { useT } from '../lib/i18n.js'
 
 const sumVals = o => Object.values(o || {}).reduce((a, b) => a + (b || 0), 0)
 
@@ -22,6 +23,7 @@ export function MinInput({ value, onCommit, className, label }) {
 const SRC = { timer: 'Timer', range: 'From–to', japa: 'Japa log', lecture: 'Lecture log', gaya: 'Time lost' }
 
 export function BlockSheet({ open, onClose, index, day, onChange, profile, saveProfile, st }) {
+  const tr = useT()
   const [q, setQ] = useState(null)
   const [note, setNote] = useState('')
   const [edit, setEdit] = useState(false)
@@ -120,7 +122,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
                 <div className="flex items-center gap-2 text-[15px] font-semibold"><Ico name={pick.icon} size={17} />{pick.label}</div>
                 <button aria-label="Cancel" className="w-8 h-8 grid place-items-center rounded-lg text-mut hover:bg-white" onClick={() => setPick(null)}><X size={16} /></button>
               </div>
-              <Segmented className="w-full mb-4" value={mode} onChange={m => { setMode(m); setErr('') }} options={[['min', 'Minutes'], ['range', 'From – to'], ['timer', 'Timer']]} />
+              <Segmented className="w-full mb-4" value={mode} onChange={m => { setMode(m); setErr('') }} options={[['min', tr('block.minutes')], ['range', tr('block.range')], ['timer', tr('block.timer')]]} />
               {mode === 'min' && <>
                 <div className="flex flex-wrap gap-1.5 mb-3">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map(m => <Chip key={m} on={mins === m} onClick={() => setMins(m)}>{fmtDur(m)}</Chip>)}</div>
                 <div className="flex items-center gap-3"><Stepper value={mins} onChange={setMins} step={5} max={600} /><span className="text-xs text-mut">{index < 4 && mins > b.free ? `${fmtDur(b.free)} fits here; ${fmtDur(mins - b.free)} goes to the next block` : `${fmtDur(b.free)} free in this block`}</span></div>
@@ -144,7 +146,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
   )
   return (
     <Sheet open={open} onClose={onClose} title={b.label} subtitle={`${b.name} · ${fmtDur(b.total)} of ${fmtDur(b.len)} logged`}
-      right={<Btn kind={edit ? 'primary' : 'secondary'} size="sm" onClick={() => { setEdit(e => !e); setPick(null) }}>{edit ? <><Check size={14} />Done</> : <><Pencil size={13} />Tags</>}</Btn>}
+      right={<Btn kind={edit ? 'primary' : 'secondary'} size="sm" onClick={() => { setEdit(e => !e); setPick(null) }}>{edit ? <><Check size={14} />Done</> : <><Pencil size={13} />{tr('block.tags')}</>}</Btn>}
       footer={
         <div className="space-y-3">
           <div className="flex items-center gap-3">
@@ -197,7 +199,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
       )}
 
 
-      <Label hint={edit ? 'Remove tags you don’t use, or add your own in any category.' : full ? 'This block is complete. New minutes go to the next block automatically.' : 'Tap a tag, then choose minutes, a from–to time, or a timer.'}>{edit ? 'Edit tags' : 'Add time'}</Label>
+      <Label hint={edit ? 'Remove tags you don’t use, or add your own in any category.' : full ? 'This block is complete. New minutes go to the next block automatically.' : tr('block.hint')}>{edit ? tr('block.editTags') : tr('block.addTime')}</Label>
       {groups.map(g => (
         <div key={g.k} className="mb-4">
           <div className="flex items-center justify-between mb-2">

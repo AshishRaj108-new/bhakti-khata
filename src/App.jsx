@@ -11,6 +11,13 @@ import { DivineBackground } from './components/Background.jsx'
 import { TimerBar } from './components/timers.jsx'
 import { PageWipe } from './components/fx.jsx'
 import { Login, Onboarding } from './pages/Auth.jsx'
+import { Landing, isInstalled } from './pages/Landing.jsx'
+import { Guide, Spotlight, HelpSheet } from './components/guide.jsx'
+import { SyncPill, WhatsNewSheet } from './components/account.jsx'
+import { LangContext, initialLang, rememberLang, translate } from './lib/i18n.js'
+import { initialTheme, applyTheme, watchSystemTheme } from './lib/theme.js'
+import { watchErrors } from './lib/errors.js'
+import { APP_VERSION } from './lib/version.js'
 import Today from './pages/Today.jsx'
 // other tabs load on first visit, so the app opens faster; they are fetched quietly in the background too
 const loadAnalysis = () => import('./pages/Analysis.jsx')
@@ -31,7 +38,7 @@ function readIntent() {
   if (q.has('date')) it.date = q.get('date')
   return Object.keys(it).length ? it : null
 }
-const TABS = [['today', NotebookPen, 'Today'], ['analysis', ChartColumn, 'Analysis'], ['history', CalendarDays, 'Calendar'], ['settings', SettingsIcon, 'Profile']]
+const TABS = [['today', NotebookPen, 'nav.today'], ['analysis', ChartColumn, 'nav.analysis'], ['history', CalendarDays, 'nav.calendar'], ['settings', SettingsIcon, 'nav.profile']]
 const sameList = (a = [], b = []) => a.length === b.length && a.every((x, i) => x === b[i])
 
 export default function App() {
@@ -44,6 +51,13 @@ export default function App() {
   const [date, setDate] = useState(null)
   const [intent, setIntent] = useState(readIntent())
   const [reloadKey, setReloadKey] = useState(0)
+  const [lang, setLangState] = useState(initialLang())
+  const [theme, setThemeState] = useState(initialTheme())
+  const [showLogin, setShowLogin] = useState(isInstalled())
+  const [guide, setGuide] = useState(false)
+  const [spot, setSpot] = useState(false)
+  const [help, setHelp] = useState(false)
+  const [news, setNews] = useState(false)
   const profileRef = useRef(profile)
   profileRef.current = profile
 
@@ -65,6 +79,18 @@ export default function App() {
     return () => { l = false; unsub?.() }
   }, [st, user])
   useEffect(() => { const f = () => setRoute(readHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  // language and theme: the account's choice wins once signed in; before that, this phone's
+  useEffect(() => { if (profile?.lang && profile.lang !== lang) { setLangState(profile.lang); rememberLang(profile.lang) } }, [profile?.lang]) // eslint-disable-line
+  useEffect(() => { if (profile?.theme && profile.theme !== theme) setThemeState(profile.theme) }, [profile?.theme]) // eslint-disable-line
+  useEffect(() => { applyTheme(theme); if (theme === 'system') return watchSystemTheme(() => applyTheme('system')) }, [theme])
+  useEffect(() => { document.documentElement.lang = lang === 'hi' ? 'hi' : 'en' }, [lang])
+  useEffect(() => st ? watchErrors(() => st) : undefined, [st])
+  // first visit after setup: the guide; after an update: what's new
+  useEffect(() => {
+    if (!profile?.onboarded) return
+    if (!profile.guideSeen) setGuide(true)
+    else if (profile.seenVersion !== APP_VERSION) setNews(true)
+  }, [profile?.onboarded, profile?.guideSeen]) // eslint-disable-line
   // Smooth mode (Profile): fewer moving parts for older phones
   const lite = !!profile?.lite
   useEffect(() => { document.documentElement.classList.toggle('bk-lite', lite) }, [lite])
@@ -96,6 +122,16 @@ export default function App() {
     return next
   }, [st])
 
+  const setLang = l => { setLangState(l); rememberLang(l); if (profileRef.current) saveProfile({ lang: l }).catch(() => {}) }
+  const setTheme = th => { setThemeState(th); if (profileRef.current) saveProfile({ theme: th }).catch(() => {}) }
+  const finishGuide = showAround => {
+    setGuide(false)
+    saveProfile({ guideSeen: true, seenVersion: APP_VERSION, lang }).catch(() => {})
+    if (showAround) { location.hash = '#/'; setTimeout(() => setSpot(true), 500) }
+  }
+  const openSpot = () => { setHelp(false); location.hash = '#/'; window.scrollTo({ top: 0 }); setTimeout(() => setSpot(true), 600) }
+  const closeNews = () => { setNews(false); saveProfile({ seenVersion: APP_VERSION }).catch(() => {}) }
+
   const today = profile ? logicalNow(profile).date : null
   const cal = useCalendar(profile?.onboarded ? profile : null, today || new Date().toISOString().slice(0, 10))
 
@@ -112,37 +148,40 @@ export default function App() {
 
   let screen
   if (!st || user === undefined || (user && profile === undefined)) screen = <Splash key="splash" />
-  else if (!user) screen = <Login key="login" st={st} />
+  else if (!user) screen = showLogin ? <Login key="login" st={st} /> : <Landing key="landing" lang={lang} setLang={setLang} onStart={() => setShowLogin(true)} />
   else if (!profile?.onboarded) screen = <Onboarding key="onb" st={st} user={user} onDone={setProfile} />
   else if (!date) screen = <Splash key="splash2" />
 
-  if (screen) return <MotionConfig reducedMotion={lite ? 'always' : 'user'}><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /><PageWipe /></MotionConfig>
+  if (screen) return <LangContext.Provider value={lang}><MotionConfig reducedMotion={lite ? 'always' : 'user'}><DivineBackground /><AnimatePresence mode="wait">{screen}</AnimatePresence><Toaster /><PageWipe /></MotionConfig></LangContext.Provider>
 
   const [base, sub] = route.split('/')
   let page
   if (base === 'analysis') page = <Analysis st={st} profile={profile} onOpenDay={openDay} cal={cal} />
   else if (base === 'history') page = <History st={st} profile={profile} onOpenDay={openDay} cal={cal} />
-  else if (base === 'settings') page = <Settings st={st} user={user} profile={profile} saveProfile={saveProfile} photo={photo} setPhoto={setPhoto} avatar={avatar} setAvatar={setAvatar} goMentor={() => go('mentor')} />
+  else if (base === 'settings') page = <Settings st={st} user={user} profile={profile} saveProfile={saveProfile} photo={photo} setPhoto={setPhoto} avatar={avatar} setAvatar={setAvatar} goMentor={() => go('mentor')}
+    lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} onHelp={() => setHelp(true)} onGuide={() => setGuide(true)} onSpot={openSpot} onNews={() => setNews(true)} />
   else if (base === 'mentor') page = <Mentor st={st} user={user} menteeUid={sub} open={uid => go('mentor/' + uid)} back={() => go('mentor')} />
   else page = <Today st={st} profile={profile} saveProfile={saveProfile} photo={photo} avatar={avatar} date={date} setDate={setDate} intent={intent} clearIntent={clearIntent} go={go} cal={cal} reloadKey={reloadKey} />
   const active = base === 'mentor' ? 'settings' : (base || 'today')
 
   return (
+    <LangContext.Provider value={lang}>
     <MotionConfig reducedMotion={lite ? 'always' : 'user'}>
       <div className="min-h-dvh">
+        <SyncPill />
         <DivineBackground />
         <AnimatePresence mode="wait">
-          <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}><Suspense fallback={<div className="h-[60vh] grid place-items-center text-mut text-sm">Loading…</div>}>{page}</Suspense></motion.main>
+          <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}><Suspense fallback={<div className="h-[60vh] grid place-items-center text-mut text-sm">{translate(lang, 'common.loading')}</div>}>{page}</Suspense></motion.main>
         </AnimatePresence>
         <TimerBar st={st} profile={profile} saveProfile={saveProfile} onSaved={() => setReloadKey(k => k + 1)} />
-        <nav className="noprint fixed bottom-0 inset-x-0 z-40 bg-card/[0.97] border-t border-line safe-b">
+        <nav data-tour="nav" className="noprint fixed bottom-0 inset-x-0 z-40 bg-card/[0.97] border-t border-line safe-b">
           <div className="max-w-lg mx-auto grid grid-cols-4 px-2">
             {TABS.map(([r, I, l]) => {
               const on = active === r
               return (
                 <button key={r} onClick={() => { if (r === 'today') setDate(logicalNow(profile).date); go(r) }} className={cx('relative flex flex-col items-center gap-1 pt-2.5 pb-1 text-[11px] font-medium transition-colors', on ? 'text-shyam' : 'text-faint hover:text-mut')} aria-current={on ? 'page' : undefined}>
-                  {on && <motion.span layoutId="navpill" transition={spring} className="absolute top-1.5 w-12 h-8 rounded-xl bg-[#e9edfb]" />}
-                  <I size={21} strokeWidth={on ? 2.1 : 1.75} className="relative" /><span className="relative">{l}</span>
+                  {on && <motion.span layoutId="navpill" transition={spring} className="absolute top-1.5 w-12 h-8 rounded-xl bg-[#e9edfb] dark:bg-white/10" />}
+                  <I size={21} strokeWidth={on ? 2.1 : 1.75} className="relative" /><span className="relative">{translate(lang, l)}</span>
                 </button>
               )
             })}
@@ -150,8 +189,13 @@ export default function App() {
         </nav>
         <Toaster />
         <PageWipe />
+        <Guide open={guide} lang={lang} setLang={setLang} name={profile?.name} onFinish={finishGuide} />
+        <Spotlight open={spot} lang={lang} onClose={() => setSpot(false)} />
+        <HelpSheet open={help} onClose={() => setHelp(false)} lang={lang} onGuide={() => { setHelp(false); setGuide(true) }} onSpot={openSpot} />
+        <WhatsNewSheet open={news && !guide} onClose={closeNews} />
       </div>
     </MotionConfig>
+    </LangContext.Provider>
   )
 }
 

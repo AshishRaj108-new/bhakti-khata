@@ -10,12 +10,14 @@ import { overlaps } from '../lib/ledger.js'
 import { Card, Sheet, Btn, cx, toast, spring, inputCls } from './ui.jsx'
 import { Ico } from './icons.jsx'
 import { useNow } from './timers.jsx'
+import { useT } from '../lib/i18n.js'
 
 /**
  * "Doing now": tap what you are doing; the app keeps the clock and fills the blocks.
  * Tapping another tag closes the current one and starts the new one, so there are no gaps or overlaps.
  */
 export function NowCard({ st, profile, saveProfile, onSaved }) {
+  const t = useT()
   const now = useNow()
   const { visible, map } = useMemo(() => activitiesFor(profile), [profile])
   const cur = nowTimer(profile)
@@ -46,24 +48,24 @@ export function NowCard({ st, profile, saveProfile, onSaved }) {
   const a = cur && map[cur.act]
   const k = a && { color: a.color }
   return (
-    <Card className="mt-3 overflow-hidden">
+    <Card data-tour="now" className="mt-3 overflow-hidden">
       <AnimatePresence mode="wait" initial={false}>
         {cur ? (
           <motion.div key={cur.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={spring}
             className="flex items-center gap-3 p-4" style={{ background: `linear-gradient(135deg, ${k?.color || '#1b2a6b'}1f, transparent)` }}>
             <div className="w-11 h-11 rounded-2xl grid place-items-center text-white shrink-0" style={{ background: k?.color || '#1b2a6b' }}><Ico name={a?.icon} size={20} /></div>
             <div className="flex-1 min-w-0">
-              <div className="text-[11px] uppercase tracking-wide text-mut font-medium">Doing now</div>
+              <div className="text-[11px] uppercase tracking-wide text-mut font-medium">{t('now.label')}</div>
               <div className="text-[16px] font-semibold truncate">{a?.label || 'Activity'}</div>
-              <div className="text-[12px] text-mut">Since {fmtClock(cur.start)}</div>
+              <div className="text-[12px] text-mut">{t('now.since', { t: fmtClock(cur.start) })}</div>
             </div>
             <span className="num text-[22px] font-semibold tabular-nums">{fmtElapsed(elapsed(cur, now))}</span>
             <button disabled={busy} onClick={() => tap(null)} aria-label="Stop" className="w-10 h-10 rounded-xl bg-ink/5 hover:bg-ink/10 grid place-items-center"><Square size={15} fill="currentColor" /></button>
           </motion.div>
         ) : (
           <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="p-4 pb-2">
-            <div className="text-[15px] font-semibold">What are you doing now?</div>
-            <p className="text-[12px] text-mut mt-0.5">Tap it once. When you start something else, tap that. Your blocks fill themselves.</p>
+            <div className="text-[15px] font-semibold">{t('now.title')}</div>
+            <p className="text-[12px] text-mut mt-0.5">{t('now.hint')}</p>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,0 +1,37 @@
+# Every push to main: install, run the logic tests, build, and publish to Firebase Hosting.
+# If a test or the build fails, nothing is published and GitHub emails you.
+# One-time setup: add the repository secret FIREBASE_SERVICE_ACCOUNT (see README, "Automatic deploy").
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Worker logic tests
+        run: node worker/test/logic.test.mjs
+      - name: Build
+        run: npm run build
+      - name: Publish to Firebase Hosting
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: bhakti-khata
+          channelId: live

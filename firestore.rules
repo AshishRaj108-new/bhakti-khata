@@ -10,6 +10,19 @@ service cloud.firestore {
       return verified() && get(/databases/$(database)/documents/users/$(uid)).data.get('mentorEmail', '') == myEmail();
     }
 
+    // Feedback and error reports: anyone signed in can send one; nobody can read them from the app
+    // (the developer reads them in the Firebase console).
+    match /feedback/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+        && request.resource.data.keys().hasOnly(['type', 'text', 'version', 'lang', 'route', 'ua', 'uid', 'at']);
+    }
+    match /errorReports/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.message is string && request.resource.data.message.size() <= 500
+        && request.resource.data.keys().hasOnly(['message', 'stack', 'version', 'route', 'ua', 'uid', 'at']);
+    }
+
     match /users/{uid} {
       allow read, write: if isOwner(uid);
       // mentor can read the profile, and list "users where mentorEmail == my email"

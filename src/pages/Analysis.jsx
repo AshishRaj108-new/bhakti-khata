@@ -7,8 +7,10 @@ import { blocksFor, dateRange, addDays, logicalNow, fmtMin, fmtDur, fmtHrs, fmtD
 import { generateReview } from '../lib/ai.js'
 import { Card, Btn, Chip, cx, toast, SectionTitle, Empty, inputCls, Segmented, PageHeader, ease } from '../components/ui.jsx'
 import { Heatmap, HBars, BlockBars, KindBar, DailyColumns, LineChart, JapaCalendar, Delta, Stat, StatGrid } from '../components/charts.jsx'
+import { useT } from '../lib/i18n.js'
 
 export default function Analysis({ st, profile, uid, readOnly, onOpenDay, cal }) {
+  const t = useT()
   const [all, setAll] = useState(null)
   const [insights, setInsights] = useState([])
   const [tab, setTab] = useState('ek')
@@ -18,7 +20,7 @@ export default function Analysis({ st, profile, uid, readOnly, onOpenDay, cal })
 
   return (
     <div className="pb-28">
-      <PageHeader eyebrow={readOnly ? 'Mentor view' : 'Insights'} title={readOnly ? (profile.name || 'Devotee') : 'Analysis'}>
+      <PageHeader eyebrow={readOnly ? 'Mentor view' : t('page.insights')} title={readOnly ? (profile.name || 'Devotee') : t('nav.analysis')}>
         <Segmented className="mt-4 w-full" value={tab} onChange={setTab} options={[['ek', 'Fortnight'], ['month', 'Month'], ['trend', 'All time']]} />
       </PageHeader>
       <div className="px-4">

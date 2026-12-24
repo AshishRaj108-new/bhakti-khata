@@ -4,12 +4,14 @@ import { Check, Plus, Repeat, X, ArrowRight } from 'lucide-react'
 import { uid } from '../lib/ledger.js'
 import { addDays } from '../lib/time.js'
 import { Card, SectionTitle, Btn, cx, toast, spring, inputCls } from './ui.jsx'
+import { useT } from '../lib/i18n.js'
 
 /**
  * Daily to-dos. "Every day" items come from the profile's routine and appear on each new day;
  * one-off items belong to the day and can be moved to tomorrow.
  */
 export function TodoCard({ day, profile, saveProfile, onSave, date, st }) {
+  const t = useT()
   const [text, setText] = useState('')
   const routine = profile.routine || []
   // a day without its own list starts from the routine
@@ -45,7 +47,7 @@ export function TodoCard({ day, profile, saveProfile, onSave, date, st }) {
 
   return (
     <>
-      <SectionTitle sub={todos.length ? `${doneN} of ${todos.length} done` : 'What must get done today'}>To-do</SectionTitle>
+      <SectionTitle sub={todos.length ? t('todo.count', { a: doneN, b: todos.length }) : t('todo.sub')}>{t('todo.title')}</SectionTitle>
       <Card className="overflow-hidden">
         {todos.length > 0 && (
           <div className="h-1 bg-line2"><motion.div className="h-full bg-good" animate={{ width: `${(doneN / todos.length) * 100}%` }} transition={{ duration: 0.5 }} /></div>
@@ -71,11 +73,11 @@ export function TodoCard({ day, profile, saveProfile, onSave, date, st }) {
           </AnimatePresence>
         </ul>
         <div className="flex gap-2 p-3 border-t border-line">
-          <input className={inputCls} placeholder="Add a task…" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && add(false)} />
+          <input className={inputCls} placeholder={t('todo.placeholder')} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && add(false)} />
           <Btn onClick={() => add(false)} aria-label="Add"><Plus size={15} /></Btn>
           <Btn kind="secondary" onClick={() => add(true)} title="Add as a daily task"><Repeat size={14} /></Btn>
         </div>
-        <p className="text-[11px] text-mut px-4 pb-3">↻ = every day. Unfinished one-off tasks can be moved to tomorrow with →.</p>
+        <p className="text-[11px] text-mut px-4 pb-3">{t('todo.hint')}</p>
       </Card>
     </>
   )

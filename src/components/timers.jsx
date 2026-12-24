@@ -7,6 +7,7 @@ import { logicalNow, fmtClock, fmtDur, fromMin } from '../lib/time.js'
 import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
 import { Ico } from './icons.jsx'
 import { syncTimerNotes } from '../lib/notify.js'
+import { useT } from '../lib/i18n.js'
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now())
@@ -142,17 +143,18 @@ function StopSheet({ t, onClose, st, profile, saveProfile, onSaved }) {
 
 /** Big time-lost stopwatch for Today: one tap to start, one to stop. */
 export function LostStopwatch({ st, profile, saveProfile, totalToday, onSaved }) {
+  const tr = useT()
   const now = useNow()
   const t = runningTimers(profile).find(x => x.kind === 'lost')
   const [stop, setStop] = useState(null)
   return (
     <>
-      <motion.button whileTap={{ scale: 0.97 }} onClick={() => (t ? setStop(t) : startTimer(saveProfile, profile, { kind: 'lost' }).then(() => toast('Time-lost timer started')))}
+      <motion.button whileTap={{ scale: 0.97 }} onClick={() => (t ? setStop(t) : startTimer(saveProfile, profile, { kind: 'lost' }).then(() => toast(tr('lost.started'))))}
         className={cx('w-full rounded-2xl p-4 flex items-center gap-4 text-left text-white shadow-[0_12px_28px_-14px_rgba(224,68,90,.9)]', t ? 'bg-[linear-gradient(135deg,#e0445a,#b8263b)]' : 'bg-[linear-gradient(135deg,#3a2140,#7a2e45)]')}>
         <span className="w-12 h-12 rounded-2xl bg-white/15 grid place-items-center shrink-0">{t ? <Square size={18} fill="currentColor" /> : <Timer size={22} />}</span>
         <span className="flex-1 min-w-0">
-          <span className="block text-[15px] font-semibold">{t ? 'Time is being lost…' : 'Something pulled me away'}</span>
-          <span className="block text-[12px] text-white/75">{t ? `Since ${fmtClock(t.start)} · tap to stop` : 'Tap to start the time-lost timer (phone call, visitor, scrolling…)'}</span>
+          <span className="block text-[15px] font-semibold">{t ? tr('lost.running') : tr('lost.idle')}</span>
+          <span className="block text-[12px] text-white/75">{t ? tr('lost.runningSub', { t: fmtClock(t.start) }) : tr('lost.idleSub')}</span>
         </span>
         <span className="text-right shrink-0">
           {t ? <span className="num text-[22px] font-semibold">{fmtElapsed(elapsed(t, now))}</span> : <><span className="block text-[11px] text-white/70">Today</span><span className="num text-[17px] font-semibold">{fmtDur(totalToday)}</span></>}

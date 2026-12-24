@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Theme: Śyāma (Kṛṣṇa's dark-blue), peacock teal, Vṛndāvana gold, on clean white */
 @theme {
   --color-bg: #f6f7fb;
@@ -41,3 +43,39 @@
 .verse { font-style: italic; white-space: pre-line; letter-spacing: 0; }
 @media print { .noprint { display: none !important; } body { background: white; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ───────── Dark mode: night-blue surfaces, same Kṛṣṇa palette ───────── */
+html.dark {
+  color-scheme: dark;
+  --color-bg: #0a0f26;
+  --color-card: #131a36;
+  --color-ink: #e9ecf8;
+  --color-ink2: #c4c9df;
+  --color-mut: #9298b4;
+  --color-faint: #6a7190;
+  --color-line: #252e52;
+  --color-line2: #1b2344;
+  --color-gold-soft: #2a2413;
+  --color-good-soft: #0d2a2a;
+  --color-bad-soft: #321521;
+}
+.dark .bg-white, .dark [class~="bg-white/[0.88]"], .dark [class~="bg-white/95"], .dark [class~="bg-white/90"], .dark [class~="bg-white/80"] { background-color: rgb(19 26 54 / 0.94) !important; }
+.dark [class~="bg-white/65"] { background-color: rgb(19 26 54 / 0.8) !important; }
+.dark [class~="border-white/70"] { border-color: rgb(255 255 255 / 0.06) !important; }
+.dark .text-shyam, .dark .text-shyam2 { color: #aebcff; }
+.dark .bg-shyam { background-color: #2b3f97; }
+.dark [class~="bg-[#f5f7ff]"], .dark [class~="bg-[#e9edfb]"] { background-color: rgb(255 255 255 / 0.07) !important; }
+.dark [class~="bg-[#fff4df]"] { background-color: #3a2c0c !important; color: #f2cf86 !important; }
+.dark input, .dark textarea, .dark select { background-color: #0f1530; border-color: var(--color-line); color: var(--color-ink); }
+.dark input::placeholder, .dark textarea::placeholder { color: var(--color-faint); }
+/* drawings with fixed colours */
+.dark svg text[fill="#141a33"] { fill: var(--color-ink); }
+.dark svg circle[stroke="#eef0f6"] { stroke: #222a4c; }
+.dark svg circle[fill="#f1ebdb"] { fill: #2a2f4a; }
+.dark svg circle[stroke="#e7dcc0"], .dark svg circle[stroke="#d9cba3"] { stroke: #4a4630; }
+/* the background behind every page: same colours, lower and darker */
+.dark .bk-bg > div:first-of-type { background: linear-gradient(180deg, #0b1130 0%, #0a0f26 50%, #0d0f22 100%) !important; }
+.dark .bk-bg > div { opacity: 0.18; }
+.dark .bk-bg > div:first-of-type { opacity: 1; }
+.dark .bk-bg span { opacity: 0.5; }
+.dark ::selection { background: #c99a2e55; }

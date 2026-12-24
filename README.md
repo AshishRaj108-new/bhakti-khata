@@ -157,3 +157,22 @@ worker/              Cloudflare Worker (reminders) and tests
 
 ## Calendar note
 Ekādaśī and festival dates are calculated from sunrise and tithi at your location, following the Vaiṣṇava rule for Daśamī at aruṇodaya. They were checked against ISKCON Bengaluru’s published 2025 calendar. Rare edge cases (such as some Mahādvādaśīs) can differ, so the app asks you to confirm with your local temple calendar. Dates you add manually always apply.
+
+## Automatic deploy (GitHub Actions)
+
+Every push to `main` runs the worker logic tests, builds the app and publishes it to Firebase Hosting
+(`.github/workflows/deploy.yml`). If a test or the build fails, nothing is published and GitHub emails you.
+
+One-time setup:
+1. Google Cloud console → IAM & Admin → Service accounts (project `bhakti-khata`) → Create service account,
+   name `github-deploy`, role **Firebase Hosting Admin** (also add **API Keys Viewer** and **Service Account User**).
+2. Open it → Keys → Add key → JSON. A file downloads. Never commit it.
+3. GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
+   name `FIREBASE_SERVICE_ACCOUNT`, value: the whole JSON file's text. Then delete the file from your computer.
+
+Firestore rules and the Cloudflare worker are still deployed by hand (`firebase deploy --only firestore`, `cd worker && npx wrangler deploy`).
+
+## Feedback and error reports
+
+Feedback from Profile and automatic error reports are written to the `feedback` and `errorReports`
+collections. The app can only create them; read them in the Firebase console → Firestore.
