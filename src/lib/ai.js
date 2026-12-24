@@ -1,4 +1,5 @@
-import { WORKER_URL, DEMO } from '../config.js'
+import { WORKER_URL } from '../config.js'
+import { DEMO } from './demo.js'
 
 export const aiAvailable = () => !DEMO && WORKER_URL && !WORKER_URL.startsWith('PASTE')
 

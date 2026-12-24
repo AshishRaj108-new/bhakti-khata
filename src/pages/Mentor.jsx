@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Card, Btn, Empty, PageHeader } from '../components/ui.jsx'
 import Analysis from './Analysis.jsx'
-import { DEMO } from '../config.js'
+import { DEMO } from '../lib/demo.js'
 
 export default function Mentor({ st, user, menteeUid, open, back }) {
   const [list, setList] = useState(null)

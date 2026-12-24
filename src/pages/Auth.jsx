@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { Feather } from '../components/icons.jsx'
 import { ease } from '../components/ui.jsx'
 import { Btn, Field, inputCls, Card, Segmented } from '../components/ui.jsx'
-import { DEMO } from '../config.js'
+import { DEMO, CAN_LEAVE_DEMO, enterDemo, leaveDemo } from '../lib/demo.js'
 import { usePick } from '../lib/i18n.js'
 
 const ERR = {
@@ -54,6 +54,7 @@ export function Login({ st }) {
           <>
             <p className="text-[13px] text-mut mb-4 leading-relaxed">This build is running in <b className="text-ink">demo mode</b>: data is stored only in this browser. Connect Firebase (see README) for accounts, sync and reminders.</p>
             <Btn className="w-full" size="lg" onClick={() => st.signIn()}>{pick({ en: 'Try the demo', hi: 'डेमो देखें', hg: 'Demo try karo' })}</Btn>
+            {CAN_LEAVE_DEMO && <button className="text-[13px] text-mut hover:text-ink mt-4 w-full" onClick={leaveDemo}>{pick({ en: 'Back to sign in', hi: 'साइन इन पर वापस', hg: 'Sign in par wapas' })}</button>}
           </>
         ) : (
           <>
@@ -71,6 +72,9 @@ export function Login({ st }) {
               <Btn className="w-full" size="lg" disabled={busy}>{busy ? pick({ en: 'Please wait…', hi: 'कृपया रुकें…', hg: 'Ruko…' }) : mode === 'login' ? pick({ en: 'Sign in', hi: 'साइन इन', hg: 'Sign in' }) : pick({ en: 'Create account', hi: 'अकाउंट बनाएँ', hg: 'Account banao' })}</Btn>
             </form>
             {mode === 'login' && <button className="text-[13px] text-mut hover:text-ink mt-4 w-full" onClick={() => go(async () => { if (!email) throw { message: 'Enter your email above first.' }; await st.resetPassword(email.trim()); setErr('Password reset email sent.') })}>Forgot password?</button>}
+            <div className="flex items-center gap-3 text-xs text-faint mt-6 mb-3"><span className="flex-1 h-px bg-line" />{pick({ en: 'or just look around', hi: 'या बस देखें', hg: 'ya bas dekho' })}<span className="flex-1 h-px bg-line" /></div>
+            <Btn kind="secondary" size="lg" className="w-full" onClick={enterDemo}>{pick({ en: 'Try the demo', hi: 'डेमो देखें', hg: 'Demo try karo' })}</Btn>
+            <p className="text-[11.5px] text-faint text-center mt-2">{pick({ en: 'No account needed. Sample data, kept only on this phone.', hi: 'अकाउंट की ज़रूरत नहीं। नमूना डेटा, सिर्फ़ इस फ़ोन में।', hg: 'Account ki zaroorat nahi. Sample data, sirf is phone mein.' })}</p>
           </>
         )}
       </Card>

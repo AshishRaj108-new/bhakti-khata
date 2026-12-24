@@ -9,7 +9,7 @@ import { blocksFor, fmtDate, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
 import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
 import { aiAvailable } from '../lib/ai.js'
-import { DEMO } from '../config.js'
+import { DEMO, PICKED_DEMO, leaveDemo } from '../lib/demo.js'
 import { useT, LANGS } from '../lib/i18n.js'
 import { RestoreSheet, DeleteSheet, FeedbackSheet, ShareButtons } from '../components/account.jsx'
 import { APP_VERSION } from '../lib/version.js'
@@ -330,7 +330,7 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
         </Card>
 
         <div className="text-center mt-8 space-y-2">
-          <Btn kind="ghost" size="sm" onClick={() => st.signOut()}><LogOut size={14} />{t('set.signOut')}</Btn>
+          <Btn kind="ghost" size="sm" onClick={() => (PICKED_DEMO ? leaveDemo() : st.signOut())}><LogOut size={14} />{PICKED_DEMO ? 'Leave the demo' : t('set.signOut')}</Btn>
           <div><button onClick={() => setSheet('delete')} className="text-[13px] text-bad hover:underline">{t('set.delete')}</button></div>
           <div className="text-[11px] text-faint">Bhakti Khata {APP_VERSION} · <a href="./privacy.html" className="underline">Privacy</a></div>
         </div>

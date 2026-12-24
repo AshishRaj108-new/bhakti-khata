@@ -4,6 +4,7 @@ import { ArrowRight, Download, Timer, Hourglass, CircleDot, Clock3, CalendarHear
 import { Feather } from '../components/icons.jsx'
 import { LANGS, usePick } from '../lib/i18n.js'
 import { cx } from '../components/ui.jsx'
+import { DEMO, enterDemo } from '../lib/demo.js'
 
 const out = [0.16, 1, 0.3, 1]
 
@@ -79,6 +80,7 @@ export function Landing({ lang, setLang, onStart }) {
         </div>
 
         <button onClick={onStart} className="mt-6 w-full h-13 py-3.5 rounded-xl bg-shyam text-white font-semibold inline-flex items-center justify-center gap-2">{pick({ en: 'Sign in or create an account', hi: 'साइन इन करें या अकाउंट बनाएँ', hg: 'Sign in karo ya account banao' })}<ArrowRight size={17} /></button>
+        {!DEMO && <button onClick={enterDemo} className="mt-3 w-full h-12 rounded-xl ring-1 ring-line bg-card text-ink2 font-medium">{pick({ en: 'Try the demo, no account needed', hi: 'डेमो देखें, अकाउंट की ज़रूरत नहीं', hg: 'Demo try karo, account ki zaroorat nahi' })}</button>}
         <div className="flex items-center justify-center gap-2 text-[12px] text-mut mt-4"><Smartphone size={13} />{pick({ en: 'Works on any phone, even offline', hi: 'हर फ़ोन पर चलता है, ऑफ़लाइन भी', hg: 'Har phone par chalta hai, offline bhi' })}</div>
       </div>
     </motion.div>

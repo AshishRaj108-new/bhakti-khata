@@ -18,6 +18,7 @@ import { LangContext, initialLang, rememberLang, translate } from './lib/i18n.js
 import { initialTheme, applyTheme, watchSystemTheme } from './lib/theme.js'
 import { watchErrors } from './lib/errors.js'
 import { APP_VERSION } from './lib/version.js'
+import { PICKED_DEMO } from './lib/demo.js'
 import Today from './pages/Today.jsx'
 // other tabs load on first visit, so the app opens faster; they are fetched quietly in the background too
 const loadAnalysis = () => import('./pages/Analysis.jsx')
@@ -85,6 +86,11 @@ export default function App() {
   useEffect(() => { applyTheme(theme); if (theme === 'system') return watchSystemTheme(() => applyTheme('system')) }, [theme])
   useEffect(() => { document.documentElement.lang = lang === 'hi' ? 'hi' : 'en' }, [lang])
   useEffect(() => st ? watchErrors(() => st) : undefined, [st])
+  // "Try the demo": fill the app with sample days once, so there is something to explore
+  useEffect(() => {
+    if (!PICKED_DEMO || !st || !profile?.onboarded || profile.seeded) return
+    st.seedDemo(profile).then(() => st.saveProfile({ seeded: true })).then(() => location.reload()).catch(() => {})
+  }, [st, profile?.onboarded]) // eslint-disable-line
   // first visit after setup: the guide; after an update: what's new
   useEffect(() => {
     if (!profile?.onboarded) return

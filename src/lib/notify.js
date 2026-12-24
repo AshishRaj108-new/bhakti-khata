@@ -1,4 +1,5 @@
-import { VAPID_KEY, WORKER_URL, DEMO } from '../config.js'
+import { VAPID_KEY, WORKER_URL } from '../config.js'
+import { DEMO } from './demo.js'
 
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 export const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true

@@ -1,6 +1,7 @@
 // Data layer. Real mode: Firebase Auth + Firestore (offline cache on).
 // Demo mode (config not filled): everything in this browser's localStorage.
-import { firebaseConfig, DEMO } from '../config.js'
+import { firebaseConfig } from '../config.js'
+import { DEMO } from './demo.js'
 import { addDays, iso, fromMin } from './time.js'
 
 /**
