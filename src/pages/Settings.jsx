@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Crop, Bell, CalendarDays, Quote, UserCheck, Download, LogOut, X, ImagePlus, ChevronRight, MapPin, LocateFixed, Tag, RotateCcw, Trash2, KeyRound, Sparkles } from 'lucide-react'
+import { motion, AnimatePresence } from 'motion/react'
+import { Check, Crop, Bell, CalendarDays, Quote, UserCheck, Download, LogOut, X, ImagePlus, ChevronRight, MapPin, LocateFixed, Tag, RotateCcw, Trash2, KeyRound, Sparkles } from 'lucide-react'
 import { Card, Btn, Field, inputCls, toast, SectionTitle, cx, PageHeader, Segmented } from '../components/ui.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
 import { blocksFor, fmtDate, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
-import { KINDS, DEFAULT_ACTIVITIES } from '../lib/catalog.js'
+import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
 import { aiAvailable } from '../lib/ai.js'
 import { DEMO } from '../config.js'
 
@@ -18,6 +19,7 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
   const [nmsg, setNmsg] = useState('')
   const [q, setQ] = useState({ text: '', source: '' })
   const [newTag, setNewTag] = useState({ label: '', kind: 'bhakti' })
+  const [colorFor, setColorFor] = useState(null)
   useEffect(() => setP(profile), [profile])
   const set = (k, v) => setP(x => ({ ...x, [k]: v }))
   const today = logicalNow(profile).date
@@ -165,6 +167,43 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
               <button key={a.id} className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-line px-2.5 h-8 text-[13px] text-mut hover:text-ink" onClick={() => saveProfile({ hiddenActs: profile.hiddenActs.filter(x => x !== a.id) })}><RotateCcw size={12} />{a.label}</button>))}
             </div>
           </div>}
+        </Card>
+
+        <SectionTitle sub="Tap a tag, then pick its colour. It is used everywhere in the app.">Tag colours</SectionTitle>
+        <Card className="p-4">
+          {Object.entries(KINDS).map(([k, v]) => {
+            const items = activitiesFor(profile).visible.filter(a => a.kind === k)
+            if (!items.length) return null
+            return (
+              <div key={k} className="mb-3 last:mb-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-mut mb-2">{v.label}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {items.map(a => (
+                    <button key={a.id} onClick={() => setColorFor(c => (c === a.id ? null : a.id))}
+                      className={cx('inline-flex items-center gap-2 rounded-xl border px-2.5 h-8 text-[13px] transition-colors', colorFor === a.id ? 'border-ink/40 bg-line2' : 'border-line bg-card hover:bg-line2')}>
+                      <span className="w-3.5 h-3.5 rounded-full ring-2 ring-white shadow" style={{ background: a.color }} />{a.label}
+                    </button>
+                  ))}
+                </div>
+                <AnimatePresence>
+                  {colorFor && items.some(a => a.id === colorFor) && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                      <div className="mt-2 rounded-xl bg-line2 p-3 flex flex-wrap gap-2">
+                        {TAG_COLORS.map(c => {
+                          const on = (profile.tagColors || {})[colorFor] === c
+                          return (
+                            <motion.button key={c} whileTap={{ scale: 0.85 }} aria-label={`Colour ${c}`} onClick={() => { buzz(); saveProfile({ tagColors: { ...(profile.tagColors || {}), [colorFor]: c } }) }}
+                              className={cx('w-8 h-8 rounded-full grid place-items-center ring-2', on ? 'ring-ink' : 'ring-white')} style={{ background: c }}>{on && <Check size={14} className="text-white" />}</motion.button>
+                          )
+                        })}
+                        <button className="h-8 px-3 rounded-full text-[12px] border border-line bg-white text-ink2" onClick={() => { const t = { ...(profile.tagColors || {}) }; delete t[colorFor]; saveProfile({ tagColors: t }) }}>Default</button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )
+          })}
         </Card>
 
         <SectionTitle>Reminders</SectionTitle>
