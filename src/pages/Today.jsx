@@ -13,7 +13,7 @@ import { NowCard, AiFillSheet } from '../components/now.jsx'
 import { TodoCard } from '../components/todos.jsx'
 import { dayBlocks, removeEntry, trimTyped } from '../lib/ledger.js'
 import { runningTimers, nowTimer } from '../lib/timers.js'
-import { DayDial, MalaRing, skyFor } from '../components/daydial.jsx'
+import { DayDial, DayDialZoom, MalaRing, skyFor } from '../components/daydial.jsx'
 import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
@@ -23,6 +23,7 @@ const sum = a => a.reduce((x, y) => x + (y || 0), 0)
 export default function Today({ st, profile, saveProfile, photo, avatar, date, setDate, intent, clearIntent, go, cal, reloadKey }) {
   const [day, setDay] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [dialOpen, setDialOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
   const bl = useMemo(() => dayBlocks(day, profile), [day, profile])
   const ln = logicalNow(profile)
@@ -219,7 +220,12 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
 
         {/* Blocks */}
         <SectionTitle sub={isToday ? 'Your 24 hours at a glance. The gold hand is now.' : 'That day’s 24 hours at a glance'}>Your day</SectionTitle>
-        <Card className="p-4"><DayDial day={day} profile={profile} isToday={isToday} nowMin={ln.mins} size={176} /></Card>
+        <Card className="p-4 cursor-pointer" onClick={() => setDialOpen(true)}>
+          {!dialOpen && <motion.div layoutId="day-dial"><DayDial day={day} profile={profile} isToday={isToday} nowMin={ln.mins} size={176} /></motion.div>}
+          {dialOpen && <div className="h-[176px]" />}
+          <div className="text-[11px] text-mut text-center mt-2">Tap to open</div>
+        </Card>
+        <DayDialZoom open={dialOpen} onClose={() => setDialOpen(false)} day={day} profile={profile} isToday={isToday} nowMin={ln.mins} onFill={() => setSheet({ type: 'aifill' })} />
 
         <SectionTitle sub={day?.wakeAt ? `From your wake-up at ${fmt12(day.wakeAt)}` : `From your usual wake-up (${fmt12(profile.wake || '04:00')})`} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />AI fill</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />Timer</Btn></div>}>Time blocks <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card className="divide-y divide-line overflow-hidden">

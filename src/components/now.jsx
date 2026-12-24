@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Square, Sparkles, Mic, MicOff, Check, AlertTriangle } from 'lucide-react'
-import { activitiesFor, KINDS } from '../lib/catalog.js'
+import { activitiesFor, KINDS, buzz } from '../lib/catalog.js'
 import { nowTimer, switchNow, runningTimers, elapsed, fmtElapsed } from '../lib/timers.js'
 import { fmtClock, fmtDur, fmtMin } from '../lib/time.js'
 import { generateReview } from '../lib/ai.js'
@@ -44,7 +44,7 @@ export function NowCard({ st, profile, saveProfile, onSaved }) {
   }
 
   const a = cur && map[cur.act]
-  const k = a && KINDS[a.kind]
+  const k = a && { color: a.color }
   return (
     <Card className="mt-3 overflow-hidden">
       <AnimatePresence mode="wait" initial={false}>
@@ -69,9 +69,9 @@ export function NowCard({ st, profile, saveProfile, onSaved }) {
       </AnimatePresence>
       <div className="flex gap-2 overflow-x-auto px-4 pb-4 pt-2 no-scrollbar">
         {chips.map(x => {
-          const on = cur?.act === x.id, c = KINDS[x.kind]?.color
+          const on = cur?.act === x.id, c = x.color
           return (
-            <motion.button key={x.id} whileTap={{ scale: 0.92 }} disabled={busy} onClick={() => tap(x.id)}
+            <motion.button key={x.id} whileTap={{ scale: 0.92 }} disabled={busy} onClick={() => { buzz(12); tap(x.id) }}
               className={cx('shrink-0 inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3 rounded-full border text-[13px] font-medium transition-colors', on ? 'text-white border-transparent' : 'bg-white border-line hover:border-ink/30')}
               style={on ? { background: c } : undefined}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? '#fff' : c }} />{x.label}
@@ -153,7 +153,7 @@ export function AiFillSheet({ open, onClose, st, profile, day, date, onSave }) {
                 <li key={i}>
                   <button onClick={() => setPick(p => ({ ...p, [i]: !p[i] }))} className={cx('w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-colors', pick[i] ? 'border-shyam/40 bg-[#f5f7ff]' : 'border-line opacity-60')}>
                     <span className={cx('w-5 h-5 rounded-md border-2 grid place-items-center shrink-0', pick[i] ? 'bg-shyam border-shyam text-white' : 'border-line')}>{pick[i] && <Check size={12} strokeWidth={3} />}</span>
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: KINDS[a?.kind]?.color }} />
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: a?.color }} />
                     <span className="flex-1 min-w-0">
                       <span className="block text-[14px] font-medium truncate">{a?.label}</span>
                       <span className="block text-[12px] text-mut num">{fmtMin(it.start)} – {fmtMin(it.end)}{it.note ? ` · ${it.note}` : ''}</span>

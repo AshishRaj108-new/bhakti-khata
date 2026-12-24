@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
-import { motion } from 'motion/react'
+import { useMemo, useState } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
+import { X, Sparkles, Clock } from 'lucide-react'
+import { fmtMin } from '../lib/time.js'
 import { KINDS, activitiesFor } from '../lib/catalog.js'
 import { dayBlocks } from '../lib/ledger.js'
 import { fmtDur } from '../lib/time.js'
@@ -60,8 +62,8 @@ export function daySegments(day, profile) {
   const blocks = dayBlocks(day, profile)
   const segs = []
   for (const b of blocks) {
-    const inB = (day?.entries || []).map(e => [Math.max(b.start, e.start), Math.min(b.end, e.end), e.act]).filter(([a, z]) => z > a).sort((x, y) => x[0] - y[0])
-    for (const [a, z, act] of inB) segs.push({ a, z, kind: map[act]?.kind || 'duty' })
+    const inB = (day?.entries || []).map(e => [Math.max(b.start, e.start), Math.min(b.end, e.end), e.act, e.src]).filter(([a, z]) => z > a).sort((x, y) => x[0] - y[0])
+    for (const [a, z, act, src] of inB) segs.push({ a, z, act, src: src || 'timer', exact: true, kind: map[act]?.kind || 'duty', color: map[act]?.color, label: map[act]?.label || 'Activity' })
     // typed minutes have no clock time: lay them into the block's free time, in order
     const free = []
     let cur = b.start
@@ -72,7 +74,7 @@ export function daySegments(day, profile) {
       let left = min
       while (left > 0 && fi < free.length) {
         const room = free[fi][1] - pos, take = Math.min(room, left)
-        if (take > 0) segs.push({ a: pos, z: pos + take, kind: map[act]?.kind || 'duty' })
+        if (take > 0) segs.push({ a: pos, z: pos + take, act, exact: false, kind: map[act]?.kind || 'duty', color: map[act]?.color, label: map[act]?.label || 'Activity' })
         left -= take; pos += take
         if (pos >= free[fi][1]) { fi++; pos = free[fi]?.[0] }
       }
@@ -95,7 +97,7 @@ export function DayDial({ day, profile, isToday, nowMin, size = 210 }) {
         {/* sleep */}
         <path d={arc(c, c, r0, r1, bed, wake + 1440)} fill="#1b2a6b" opacity="0.12" />
         {segs.map((s, i) => (
-          <motion.path key={i} d={arc(c, c, r0, r1, s.a, s.z)} fill={KINDS[s.kind]?.color}
+          <motion.path key={i} d={arc(c, c, r0, r1, s.a, s.z)} fill={s.color || KINDS[s.kind]?.color}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 + Math.min(i, 30) * 0.03, duration: 0.4 }} />
         ))}
         {/* hour ticks */}
@@ -120,5 +122,95 @@ export function DayDial({ day, profile, isToday, nowMin, size = 210 }) {
         <li className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full shrink-0 bg-shyam/20" /><span className="text-ink2 flex-1">Sleep</span></li>
       </ul>
     </div>
+  )
+}
+
+/* ───────── Zoomed dial: opens from the small one, spins in, every slice can be tapped ───────── */
+export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFill }) {
+  const { segs, wake, bed } = useMemo(() => daySegments(day, profile), [day, profile])
+  const [sel, setSel] = useState(null)
+  const size = 300, c = size / 2, r1 = size / 2 - 22, r0 = r1 - 40
+  // merge touching slices of the same activity for the list
+  const list = useMemo(() => {
+    const out = []
+    for (const s of [...segs].sort((a, b) => a.a - b.a)) {
+      const l = out[out.length - 1]
+      if (l && l.act === s.act && l.z === s.a && l.exact === s.exact) l.z = s.z; else out.push({ ...s })
+    }
+    return out
+  }, [segs])
+  const awake = Math.max(0, (bed - wake))
+  const logged = segs.reduce((x, s) => x + s.z - s.a, 0)
+  const upto = isToday && nowMin != null ? Math.min(bed, Math.max(wake, nowMin)) : bed
+  const missing = Math.max(0, (upto - wake) - segs.filter(s => s.a < upto).reduce((x, s) => x + Math.min(s.z, upto) - s.a, 0))
+  const cur = sel != null ? list[sel] : null
+  const hand = nowMin != null ? ang(nowMin) : null
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div role="dialog" aria-modal="true" aria-label="Your day" className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-[#0b1030]/55 backdrop-blur-sm" onClick={onClose} />
+          <motion.div layoutId="day-dial" className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl"
+            transition={{ type: 'spring', stiffness: 260, damping: 30 }}>
+            <div className="sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2 bg-white/90 backdrop-blur">
+              <div><div className="text-[17px] font-semibold">Your day</div><div className="text-[12px] text-mut">Tap a slice to see it</div></div>
+              <button aria-label="Close" onClick={onClose} className="w-9 h-9 grid place-items-center rounded-full bg-line2 hover:bg-line"><X size={17} /></button>
+            </div>
+            <div className="flex justify-center py-2">
+              <motion.svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} initial={{ rotate: -140, scale: 0.6, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 90, damping: 16, delay: 0.05 }} role="img" aria-label="24-hour dial">
+                <circle cx={c} cy={c} r={(r0 + r1) / 2} fill="none" stroke="#eef0f6" strokeWidth={r1 - r0} />
+                <path d={arc(c, c, r0, r1, bed, wake + 1440)} fill="#1b2a6b" opacity="0.14" />
+                {list.map((s, i) => (
+                  <motion.path key={i} d={arc(c, c, sel === i ? r0 - 4 : r0, sel === i ? r1 + 6 : r1, s.a, s.z)} fill={s.color || KINDS[s.kind]?.color}
+                    opacity={sel == null || sel === i ? (s.exact ? 1 : 0.7) : 0.25} style={{ cursor: 'pointer' }} onClick={() => setSel(x => (x === i ? null : i))}
+                    initial={{ opacity: 0 }} animate={{ opacity: sel == null || sel === i ? (s.exact ? 1 : 0.7) : 0.25 }} transition={{ delay: 0.35 + Math.min(i, 40) * 0.035, duration: 0.3 }} />
+                ))}
+                {Array.from({ length: 24 }, (_, h) => { const a = ang(h * 60); return <line key={h} x1={c + (r0 - 5) * Math.cos(a)} y1={c + (r0 - 5) * Math.sin(a)} x2={c + (r0 - (h % 6 ? 9 : 14)) * Math.cos(a)} y2={c + (r0 - (h % 6 ? 9 : 14)) * Math.sin(a)} stroke="#c7ccdb" strokeWidth="1.2" /> })}
+                {[0, 3, 6, 9, 12, 15, 18, 21].map(h => { const a = ang(h * 60), rr = r1 + 13; return <text key={h} x={c + rr * Math.cos(a)} y={c + rr * Math.sin(a)} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill="#8a91a8">{h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`}</text> })}
+                {isToday && hand != null && (
+                  <motion.g initial={{ rotate: -360 }} animate={{ rotate: 0 }} transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1], delay: 0.2 }} style={{ transformOrigin: `${c}px ${c}px` }}>
+                    <line x1={c} y1={c} x2={c + (r1 + 4) * Math.cos(hand)} y2={c + (r1 + 4) * Math.sin(hand)} stroke="#c99a2e" strokeWidth="2.5" strokeLinecap="round" />
+                    <circle cx={c} cy={c} r="4.5" fill="#c99a2e" />
+                  </motion.g>
+                )}
+                <AnimatePresence mode="wait">
+                  <motion.g key={sel ?? 'all'} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} style={{ transformOrigin: `${c}px ${c}px` }}>
+                    {cur ? <>
+                      <text x={c} y={c - 22} textAnchor="middle" fontSize="12" fontWeight="600" fill={cur.color}>{cur.label.length > 18 ? cur.label.slice(0, 17) + '…' : cur.label}</text>
+                      <text x={c} y={c + 2} textAnchor="middle" fontSize="22" fontWeight="650" fill="#141a33" style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtDur(cur.z - cur.a)}</text>
+                      <text x={c} y={c + 22} textAnchor="middle" fontSize="11" fill="#8a91a8">{cur.exact ? `${fmtMin(cur.a)} – ${fmtMin(cur.z)}` : 'typed, time approximate'}</text>
+                    </> : <>
+                      <text x={c} y={c - 14} textAnchor="middle" fontSize="11" fill="#8a91a8">Logged today</text>
+                      <text x={c} y={c + 10} textAnchor="middle" fontSize="24" fontWeight="650" fill="#141a33" style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtDur(logged)}</text>
+                      <text x={c} y={c + 28} textAnchor="middle" fontSize="11" fill="#8a91a8">of {fmtDur(awake)} awake</text>
+                    </>}
+                  </motion.g>
+                </AnimatePresence>
+              </motion.svg>
+            </div>
+            {missing >= 15 && (
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="mx-5 mb-3 flex items-center gap-3 rounded-2xl bg-gold-soft border border-[#ecd9a6] p-3">
+                <Clock size={18} className="text-gold shrink-0" />
+                <div className="flex-1 text-[13px]"><b>{fmtDur(missing)}</b> {isToday ? 'so far is' : 'is'} not logged yet.</div>
+                {onFill && <button onClick={() => { onClose(); onFill() }} className="h-8 px-3 rounded-lg bg-white text-[12px] font-medium inline-flex items-center gap-1.5 shadow-sm"><Sparkles size={13} />AI fill</button>}
+              </motion.div>
+            )}
+            <ul className="px-5 pb-6 space-y-1.5">
+              {list.map((s, i) => (
+                <motion.li key={i} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.45 + Math.min(i, 20) * 0.04 }}>
+                  <button onClick={() => setSel(x => (x === i ? null : i))} className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${sel === i ? 'bg-line2' : 'hover:bg-line2/60'}`}>
+                    <span className="w-1.5 self-stretch rounded-full" style={{ background: s.color }} />
+                    <span className="flex-1 min-w-0"><span className="block text-[14px] font-medium truncate">{s.label}</span><span className="block text-[12px] text-mut num">{s.exact ? `${fmtMin(s.a)} – ${fmtMin(s.z)}` : 'Typed minutes · time approximate'}</span></span>
+                    <span className="text-[13px] num font-medium">{fmtDur(s.z - s.a)}</span>
+                  </button>
+                </motion.li>
+              ))}
+              {!list.length && <li className="text-[13px] text-mut text-center py-6">Nothing logged yet.</li>}
+            </ul>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

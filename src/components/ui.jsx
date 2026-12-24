@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { buzz } from '../lib/catalog.js'
 import { motion, AnimatePresence, animate, useInView, useReducedMotion } from 'motion/react'
 import { X, Minus, Plus, Star } from 'lucide-react'
 
@@ -20,7 +21,8 @@ export function Card({ className, children, delay = 0, as = 'div', ...p }) {
   useEffect(() => { if (seen && slot == null) setSlot(nextSlot()) }, [seen, slot])
   return (
     <M ref={ref} initial={{ opacity: 0, y: 22 }} animate={slot != null ? { opacity: 1, y: 0 } : undefined} transition={{ duration: 0.6, ease: easeOut, delay: delay + (slot || 0) * 0.09 }}
-      className={cx('rounded-2xl bg-white/80 backdrop-blur-md border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)]', className)} {...p}>
+      whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 26 } }} whileTap={p.onClick ? { scale: 0.985 } : undefined}
+      className={cx('rounded-2xl bg-white/80 backdrop-blur-md border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)] transition-shadow duration-300 hover:shadow-[0_2px_4px_rgba(20,26,51,0.05),0_22px_44px_-16px_rgba(27,42,107,0.32)] hover:ring-shyam/15', className)} {...p}>
       {children}
     </M>
   )
@@ -46,7 +48,7 @@ export function Btn({ kind = 'primary', size = 'md', className, children, ...p }
 
 export function Chip({ on, onClick, children, color, className }) {
   return (
-    <motion.button type="button" onClick={onClick} aria-pressed={!!on} whileTap={{ scale: 0.95 }} layout transition={spring}
+    <motion.button type="button" onClick={e => { buzz(); onClick?.(e) }} aria-pressed={!!on} whileTap={{ scale: 0.95 }} whileHover={{ y: -1 }} layout transition={spring}
       className={cx('inline-flex items-center gap-1.5 rounded-xl border px-3 h-9 text-[13px] font-medium transition-colors select-none', on ? 'text-white border-transparent shadow-sm' : 'bg-card border-line text-ink2 hover:bg-line2', className)}
       style={on ? { background: color || 'var(--color-shyam)' } : undefined}>
       {children}

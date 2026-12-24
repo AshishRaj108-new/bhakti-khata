@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Minus, Plus, Pencil, X, Check, Trash2, RotateCcw, Play } from 'lucide-react'
-import { KINDS, TRIGGERS, JAPA_QUALITY, japaStars, activitiesFor, DEFAULT_ACTIVITIES, PRABHUPADA } from '../lib/catalog.js'
+import { KINDS, TRIGGERS, JAPA_QUALITY, japaStars, activitiesFor, DEFAULT_ACTIVITIES, PRABHUPADA, TAG_COLORS, buzz } from '../lib/catalog.js'
 import { fmtDur, toMin, fmtMin, fromMin, logicalMin, nowLogicalMin } from '../lib/time.js'
 import { dayBlocks, addEntry, removeEntry, placeMinutes, suggestStart, carve, TRIGGER_ACT } from '../lib/ledger.js'
 import { switchNow } from '../lib/timers.js'
@@ -28,6 +28,10 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
   const [adding, setAdding] = useState(null)
   const [newName, setNewName] = useState('')
   const [pick, setPick] = useState(null) // activity being added
+  const [colorFor, setColorFor] = useState(null) // tag whose colour is being changed
+  const panelRef = useRef(null)
+  // keep the opened panel in view, right where you tapped
+  useEffect(() => { if (pick) setTimeout(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 260) }, [pick?.id])
   const [mode, setMode] = useState('min')
   const [mins, setMins] = useState(30)
   const [from, setFrom] = useState('')
@@ -107,6 +111,37 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
   const full = index < 4 && b.free <= 0
   const rangeMin = (() => { const s0 = logicalMin(from, profile), e0 = logicalMin(to, profile); return s0 != null && e0 != null ? (e0 <= s0 ? e0 + 1440 : e0) - s0 : 0 })()
 
+  // the add panel, opened right below the tag you tapped (no jumping to the top)
+  const panel = pick && (
+    <motion.div key={'p' + pick.id} ref={panelRef} initial={{ height: 0, opacity: 0, scale: 0.96 }} animate={{ height: 'auto', opacity: 1, scale: 1 }} exit={{ height: 0, opacity: 0, scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }} style={{ transformOrigin: 'top center' }} className="overflow-hidden mt-2">
+      <div className="rounded-2xl border-2 p-4" style={{ borderColor: pick.color + '55', background: pick.color + '0f' }}>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2 text-[15px] font-semibold"><Ico name={pick.icon} size={17} />{pick.label}</div>
+                <button aria-label="Cancel" className="w-8 h-8 grid place-items-center rounded-lg text-mut hover:bg-white" onClick={() => setPick(null)}><X size={16} /></button>
+              </div>
+              <Segmented className="w-full mb-4" value={mode} onChange={m => { setMode(m); setErr('') }} options={[['min', 'Minutes'], ['range', 'From – to'], ['timer', 'Timer']]} />
+              {mode === 'min' && <>
+                <div className="flex flex-wrap gap-1.5 mb-3">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map(m => <Chip key={m} on={mins === m} onClick={() => setMins(m)}>{fmtDur(m)}</Chip>)}</div>
+                <div className="flex items-center gap-3"><Stepper value={mins} onChange={setMins} step={5} max={600} /><span className="text-xs text-mut">{index < 4 && mins > b.free ? `${fmtDur(b.free)} fits here; ${fmtDur(mins - b.free)} goes to the next block` : `${fmtDur(b.free)} free in this block`}</span></div>
+              </>}
+              {mode === 'range' && <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="From"><input type="time" className={inputCls} value={from} onChange={e => setFrom(e.target.value)} /></Field>
+                  <Field label="To"><input type="time" className={inputCls} value={to} onChange={e => setTo(e.target.value)} /></Field>
+                </div>
+                <p className="text-xs text-mut -mt-2">{rangeMin > 0 ? `${fmtDur(rangeMin)} · split across blocks automatically if it crosses one` : 'Choose when it started and ended'}</p>
+              </>}
+              {mode === 'timer' && <p className="text-[13px] text-ink2">Starts now. Stop it from the bar at the bottom; the exact time is added to the right block, even if it runs into the next one.</p>}
+              {err && <p className="text-[13px] text-bad mt-3">{err}</p>}
+              <div className="mt-4">
+                {mode === 'timer'
+                  ? <Btn className="w-full" onClick={async () => { const a = pick; setPick(null); try { const r = await switchNow(st, saveProfile, profile, a.id); if (!r.busy) toast(r.kept ? `${a.label} is already running` : `${a.label} started${r.prev ? ' · previous activity saved' : ''}`) } catch (e) { toast(`Could not start: ${e?.message || e}`) } }}><Play size={14} />Start {pick.label} timer</Btn>
+                  : <Btn className="w-full" onClick={addNow}><Plus size={15} />Add {pick.label}</Btn>}
+              </div>
+            </div>
+          </motion.div>
+  )
   return (
     <Sheet open={open} onClose={onClose} title={b.label} subtitle={`${b.name} · ${fmtDur(b.total)} of ${fmtDur(b.len)} logged`}
       right={<Btn kind={edit ? 'primary' : 'secondary'} size="sm" onClick={() => { setEdit(e => !e); setPick(null) }}>{edit ? <><Check size={14} />Done</> : <><Pencil size={13} />Tags</>}</Btn>}
@@ -161,37 +196,6 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
         </div>
       )}
 
-      <AnimatePresence>
-        {pick && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="rounded-2xl border-2 border-shyam/20 bg-[#f5f7ff] p-4 mb-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2 text-[15px] font-semibold"><Ico name={pick.icon} size={17} />{pick.label}</div>
-                <button aria-label="Cancel" className="w-8 h-8 grid place-items-center rounded-lg text-mut hover:bg-white" onClick={() => setPick(null)}><X size={16} /></button>
-              </div>
-              <Segmented className="w-full mb-4" value={mode} onChange={m => { setMode(m); setErr('') }} options={[['min', 'Minutes'], ['range', 'From – to'], ['timer', 'Timer']]} />
-              {mode === 'min' && <>
-                <div className="flex flex-wrap gap-1.5 mb-3">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map(m => <Chip key={m} on={mins === m} onClick={() => setMins(m)}>{fmtDur(m)}</Chip>)}</div>
-                <div className="flex items-center gap-3"><Stepper value={mins} onChange={setMins} step={5} max={600} /><span className="text-xs text-mut">{index < 4 && mins > b.free ? `${fmtDur(b.free)} fits here; ${fmtDur(mins - b.free)} goes to the next block` : `${fmtDur(b.free)} free in this block`}</span></div>
-              </>}
-              {mode === 'range' && <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="From"><input type="time" className={inputCls} value={from} onChange={e => setFrom(e.target.value)} /></Field>
-                  <Field label="To"><input type="time" className={inputCls} value={to} onChange={e => setTo(e.target.value)} /></Field>
-                </div>
-                <p className="text-xs text-mut -mt-2">{rangeMin > 0 ? `${fmtDur(rangeMin)} · split across blocks automatically if it crosses one` : 'Choose when it started and ended'}</p>
-              </>}
-              {mode === 'timer' && <p className="text-[13px] text-ink2">Starts now. Stop it from the bar at the bottom; the exact time is added to the right block, even if it runs into the next one.</p>}
-              {err && <p className="text-[13px] text-bad mt-3">{err}</p>}
-              <div className="mt-4">
-                {mode === 'timer'
-                  ? <Btn className="w-full" onClick={async () => { const a = pick; setPick(null); try { const r = await switchNow(st, saveProfile, profile, a.id); if (!r.busy) toast(r.kept ? `${a.label} is already running` : `${a.label} started${r.prev ? ' · previous activity saved' : ''}`) } catch (e) { toast(`Could not start: ${e?.message || e}`) } }}><Play size={14} />Start {pick.label} timer</Btn>
-                  : <Btn className="w-full" onClick={addNow}><Plus size={15} />Add {pick.label}</Btn>}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <Label hint={edit ? 'Remove tags you don’t use, or add your own in any category.' : full ? 'This block is complete. New minutes go to the next block automatically.' : 'Tap a tag, then choose minutes, a from–to time, or a timer.'}>{edit ? 'Edit tags' : 'Add time'}</Label>
       {groups.map(g => (
@@ -212,14 +216,34 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
           </AnimatePresence>
           <div className="flex flex-wrap gap-1.5">
             {g.items.map(a => edit ? (
-              <span key={a.id} className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-line bg-line2 pl-3 pr-1 h-9 text-[13px] font-medium text-ink2">
+              <span key={a.id} className={cx('inline-flex items-center gap-1.5 rounded-xl border border-dashed bg-line2 pl-1 pr-1 h-9 text-[13px] font-medium text-ink2', colorFor === a.id ? 'border-ink/40' : 'border-line')}>
+                <button aria-label={`Colour of ${a.label}`} onClick={() => setColorFor(c => (c === a.id ? null : a.id))} className="w-7 h-7 grid place-items-center rounded-lg hover:bg-white"><span className="w-3.5 h-3.5 rounded-full ring-2 ring-white shadow" style={{ background: a.color }} /></button>
                 <Ico name={a.icon} size={15} className="text-mut" />{a.label}
                 <button aria-label={`Remove ${a.label}`} className="w-7 h-7 grid place-items-center rounded-lg text-bad hover:bg-bad-soft" onClick={() => removeTag(a)}><Trash2 size={14} /></button>
               </span>
             ) : (
-              <Chip key={a.id} on={pick?.id === a.id} color={g.color} onClick={() => choose(a)}><Ico name={a.icon} size={15} className={pick?.id === a.id ? '' : 'text-mut'} />{a.label}{b.acts[a.id] ? <span className="num text-[11px] opacity-70 ml-0.5">{fmtDur(b.acts[a.id])}</span> : null}</Chip>
+              <Chip key={a.id} on={pick?.id === a.id} color={a.color} onClick={() => (pick?.id === a.id ? setPick(null) : choose(a))}><span className={cx('w-1.5 h-1.5 rounded-full', pick?.id === a.id && 'hidden')} style={{ background: a.color }} /><Ico name={a.icon} size={15} className={pick?.id === a.id ? '' : 'text-mut'} />{a.label}{b.acts[a.id] ? <span className="num text-[11px] opacity-70 ml-0.5">{fmtDur(b.acts[a.id])}</span> : null}</Chip>
             ))}
           </div>
+          <AnimatePresence>{!edit && pick && pick.kind === g.k && panel}</AnimatePresence>
+          <AnimatePresence>
+            {edit && colorFor && g.items.some(a => a.id === colorFor) && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <div className="mt-2 rounded-xl bg-line2 p-3">
+                  <div className="text-[12px] text-mut mb-2">Colour for {g.items.find(a => a.id === colorFor)?.label}</div>
+                  <div className="flex flex-wrap gap-2">
+                    {TAG_COLORS.map(c => (
+                      <motion.button key={c} whileTap={{ scale: 0.85 }} aria-label={`Colour ${c}`} onClick={() => { buzz(); saveProfile({ tagColors: { ...(profile.tagColors || {}), [colorFor]: c } }) }}
+                        className={cx('w-8 h-8 rounded-full grid place-items-center ring-2', (profile.tagColors || {})[colorFor] === c ? 'ring-ink' : 'ring-white')} style={{ background: c }}>
+                        {(profile.tagColors || {})[colorFor] === c && <Check size={14} className="text-white" />}
+                      </motion.button>
+                    ))}
+                    <button className="h-8 px-3 rounded-full text-[12px] border border-line bg-white text-ink2" onClick={() => { const t = { ...(profile.tagColors || {}) }; delete t[colorFor]; saveProfile({ tagColors: t }) }}>Default</button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       ))}
       {edit && (profile.hiddenActs || []).length > 0 && (

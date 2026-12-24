@@ -154,7 +154,7 @@ export default function Settings({ st, user, profile, saveProfile, photo, setPho
           {custom.length > 0 && <div className="mt-4">
             <div className="text-xs text-mut mb-2">Your tags</div>
             <div className="flex flex-wrap gap-1.5">{custom.map(a => (
-              <span key={a.id} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card pl-2.5 pr-0.5 h-8 text-[13px]"><span className="w-1.5 h-1.5 rounded-full" style={{ background: KINDS[a.kind].color }} /><Tag size={13} className="text-mut" />{a.label}
+              <span key={a.id} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card pl-2.5 pr-0.5 h-8 text-[13px]"><span className="w-1.5 h-1.5 rounded-full" style={{ background: (profile.tagColors || {})[a.id] || KINDS[a.kind].color }} /><Tag size={13} className="text-mut" />{a.label}
                 <button aria-label={`Delete ${a.label}`} className="w-7 h-7 grid place-items-center rounded-lg text-mut hover:text-bad" onClick={() => saveProfile({ customActs: profile.customActs.map(x => (x.id === a.id ? { ...x, archived: true } : x)) })}><Trash2 size={13} /></button>
               </span>))}
             </div>

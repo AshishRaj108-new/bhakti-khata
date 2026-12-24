@@ -36,9 +36,13 @@ export const ACT = Object.fromEntries(DEFAULT_ACTIVITIES.map(a => [a.id, a]))
  *  also resolves deleted custom tags so old entries keep their category. */
 export function activitiesFor(profile) {
   const hidden = new Set(profile?.hiddenActs || [])
-  const custom = (profile?.customActs || []).map(a => ({ icon: 'Tag', ...a, custom: true }))
-  const visible = [...DEFAULT_ACTIVITIES.filter(a => !hidden.has(a.id)), ...custom.filter(a => !a.archived)]
-  const map = Object.fromEntries([...DEFAULT_ACTIVITIES, ...custom].map(a => [a.id, a]))
+  const colors = profile?.tagColors || {}
+  // every tag carries its colour: the one you picked, or its category's
+  const paint = a => ({ ...a, color: colors[a.id] || KINDS[a.kind]?.color || '#9aa3b5' })
+  const custom = (profile?.customActs || []).map(a => paint({ icon: 'Tag', ...a, custom: true }))
+  const defaults = DEFAULT_ACTIVITIES.map(paint)
+  const visible = [...defaults.filter(a => !hidden.has(a.id)), ...custom.filter(a => !a.archived)]
+  const map = Object.fromEntries([...defaults, ...custom].map(a => [a.id, a]))
   return { visible, map }
 }
 
@@ -116,3 +120,9 @@ export function verseFor(tag, seed = 0) {
   const list = VERSES.filter(v => v.tags.includes(tag))
   return (list.length ? list : VERSES)[seed % (list.length || VERSES.length)]
 }
+
+/** Colours offered for tags. */
+export const TAG_COLORS = ['#0e8a83', '#16a34a', '#65a30d', '#c99a2e', '#ea7a1e', '#e0445a', '#db2777', '#9333ea', '#4f6bd8', '#0284c7', '#475569', '#9aa3b5']
+
+/** A light tap on phones that support it. */
+export const buzz = (ms = 8) => { try { navigator.vibrate?.(ms) } catch {} }
