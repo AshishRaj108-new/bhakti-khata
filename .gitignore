@@ -5,3 +5,9 @@ worker/node_modules
 worker/.wrangler
 *.log
 service-account*.json
+
+# Android app signing (keep these safe, never public)
+*.keystore
+*.jks
+signing-key-info.txt
+android-package/
