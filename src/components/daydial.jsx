@@ -149,10 +149,10 @@ export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFi
     <AnimatePresence>
       {open && (
         <motion.div role="dialog" aria-modal="true" aria-label="Your day" className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-[#0b1030]/55 backdrop-blur-sm" onClick={onClose} />
+          <div className="absolute inset-0 bg-[#0b1030]/60" onClick={onClose} />
           <motion.div layoutId="day-dial" className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl"
             transition={{ type: 'spring', stiffness: 260, damping: 30 }}>
-            <div className="sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2 bg-white/90 backdrop-blur">
+            <div className="sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2 bg-white">
               <div><div className="text-[17px] font-semibold">Your day</div><div className="text-[12px] text-mut">Tap a slice to see it</div></div>
               <button aria-label="Close" onClick={onClose} className="w-9 h-9 grid place-items-center rounded-full bg-line2 hover:bg-line"><X size={17} /></button>
             </div>

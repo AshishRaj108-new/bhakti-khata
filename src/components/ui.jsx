@@ -22,7 +22,7 @@ export function Card({ className, children, delay = 0, as = 'div', ...p }) {
   return (
     <M ref={ref} initial={{ opacity: 0, y: 22 }} animate={slot != null ? { opacity: 1, y: 0 } : undefined} transition={{ duration: 0.6, ease: easeOut, delay: delay + (slot || 0) * 0.09 }}
       whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 26 } }} whileTap={p.onClick ? { scale: 0.985 } : undefined}
-      className={cx('rounded-2xl bg-white/80 backdrop-blur-md border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)] transition-shadow duration-300 hover:shadow-[0_2px_4px_rgba(20,26,51,0.05),0_22px_44px_-16px_rgba(27,42,107,0.32)] hover:ring-shyam/15', className)} {...p}>
+      className={cx('rounded-2xl bg-white/[0.88] border border-white/70 ring-1 ring-line/70 shadow-[0_1px_2px_rgba(20,26,51,0.04),0_10px_30px_-14px_rgba(27,42,107,0.18)] transition-shadow duration-300 hover:shadow-[0_2px_4px_rgba(20,26,51,0.05),0_22px_44px_-16px_rgba(27,42,107,0.32)] hover:ring-shyam/15', className)} {...p}>
       {children}
     </M>
   )
@@ -48,7 +48,7 @@ export function Btn({ kind = 'primary', size = 'md', className, children, ...p }
 
 export function Chip({ on, onClick, children, color, className }) {
   return (
-    <motion.button type="button" onClick={e => { buzz(); onClick?.(e) }} aria-pressed={!!on} whileTap={{ scale: 0.95 }} whileHover={{ y: -1 }} layout transition={spring}
+    <motion.button type="button" onClick={e => { buzz(); onClick?.(e) }} aria-pressed={!!on} whileTap={{ scale: 0.95 }} whileHover={{ y: -1 }} transition={spring}
       className={cx('inline-flex items-center gap-1.5 rounded-xl border px-3 h-9 text-[13px] font-medium transition-colors select-none', on ? 'text-white border-transparent shadow-sm' : 'bg-card border-line text-ink2 hover:bg-line2', className)}
       style={on ? { background: color || 'var(--color-shyam)' } : undefined}>
       {children}
@@ -99,7 +99,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, right 
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
-          <motion.div className="absolute inset-0 bg-[#0b1030]/40 backdrop-blur-[3px]" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
+          <motion.div className="absolute inset-0 bg-[#0b1030]/45" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
           <motion.div initial={{ y: '100%', opacity: 0.6 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '100%', opacity: 0.6 }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}
             drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.5 }} onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }}
             className="relative w-full max-w-lg max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-card shadow-2xl">

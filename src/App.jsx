@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { motion, AnimatePresence, MotionConfig } from 'motion/react'
 import { NotebookPen, ChartColumn, CalendarDays, Settings as SettingsIcon } from 'lucide-react'
 import { getStore } from './lib/store.js'
@@ -12,10 +12,14 @@ import { TimerBar } from './components/timers.jsx'
 import { PageWipe } from './components/fx.jsx'
 import { Login, Onboarding } from './pages/Auth.jsx'
 import Today from './pages/Today.jsx'
-import Analysis from './pages/Analysis.jsx'
-import History from './pages/History.jsx'
-import Settings from './pages/Settings.jsx'
-import Mentor from './pages/Mentor.jsx'
+// other tabs load on first visit, so the app opens faster; they are fetched quietly in the background too
+const loadAnalysis = () => import('./pages/Analysis.jsx')
+const loadHistory = () => import('./pages/History.jsx')
+const loadSettings = () => import('./pages/Settings.jsx')
+const Analysis = lazy(loadAnalysis)
+const History = lazy(loadHistory)
+const Settings = lazy(loadSettings)
+const Mentor = lazy(() => import('./pages/Mentor.jsx'))
 
 const readHash = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || 'today')
 function readIntent() {
@@ -62,6 +66,8 @@ export default function App() {
   }, [st, user])
   useEffect(() => { const f = () => setRoute(readHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { registerSW() }, [])
+  // fetch the other tabs while the phone is idle, so switching tabs is instant
+  useEffect(() => { const t = setTimeout(() => { loadAnalysis(); loadHistory(); loadSettings() }, 2500); return () => clearTimeout(t) }, [])
   // a save the server refused (not just a slow one)
   useEffect(() => {
     const f = e => toast(`Could not save to your account (${e.detail || 'error'}). It is kept on this phone; check your connection.`)
@@ -123,10 +129,10 @@ export default function App() {
       <div className="min-h-dvh">
         <DivineBackground />
         <AnimatePresence mode="wait">
-          <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}>{page}</motion.main>
+          <motion.main key={base || 'today'} className="max-w-lg mx-auto" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}><Suspense fallback={<div className="h-[60vh] grid place-items-center text-mut text-sm">Loading…</div>}>{page}</Suspense></motion.main>
         </AnimatePresence>
         <TimerBar st={st} profile={profile} saveProfile={saveProfile} onSaved={() => setReloadKey(k => k + 1)} />
-        <nav className="noprint fixed bottom-0 inset-x-0 z-40 bg-card/85 backdrop-blur-xl border-t border-line safe-b">
+        <nav className="noprint fixed bottom-0 inset-x-0 z-40 bg-card/[0.97] border-t border-line safe-b">
           <div className="max-w-lg mx-auto grid grid-cols-4 px-2">
             {TABS.map(([r, I, l]) => {
               const on = active === r
