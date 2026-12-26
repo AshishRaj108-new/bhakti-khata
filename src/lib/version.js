@@ -1,8 +1,15 @@
 /** Bump this with every release that people should hear about; the "What's new" sheet shows once. */
-export const APP_VERSION = '2.5.1'
+export const APP_VERSION = '2.6.0'
+
+// Where "Get the Android app" leads. When the app is live on PhonePe Appstore: put its store link here
+// and set `beta` to false. Nothing else has to change.
+export const ANDROID_APP = {
+  url: 'https://github.com/AshishRaj108-new/bhakti-khata/releases/download/beta/Bhakti-Khata-Beta.apk',
+  beta: true,
+}
 
 export const CHANGES = [
-  { en: 'On Android, a running timer sits on the media card in the notification panel and cannot be swiped away until you stop it', hi: 'Android पर चलता टाइमर नोटिफ़िकेशन पैनल के मीडिया कार्ड पर रहता है और बंद करने तक स्वाइप से नहीं हटता', hg: 'Android par chalta timer notification panel ke media card par rehta hai, band karne tak swipe se nahi hatta' },
+  { en: 'The real Android app is here (test version): home-screen widgets and a clock-style timer. Get it from Profile', hi: 'असली Android ऐप आ गया (टेस्ट वर्ज़न): होम स्क्रीन विजेट और घड़ी जैसा टाइमर। प्रोफ़ाइल से डाउनलोड करें', hg: 'Asli Android app aa gaya (test version): home screen widget aur ghadi jaisa timer. Profile se download karo' },
   { en: 'Holy days of the Vaiṣṇava ācāryas in the calendar, and a note the day before', hi: 'कैलेंडर में वैष्णव आचार्यों के पावन दिन, और एक दिन पहले सूचना', hg: 'Calendar mein Vaiṣṇava ācāryon ke din, aur ek din pehle yaad dilana' },
   { en: 'A tidier Today: time blocks first, the 24-hour glance right under them, the verse at the end, and quick jump buttons', hi: 'साफ़ Today: पहले टाइम ब्लॉक, उनके नीचे 24 घंटे का चक्र, श्लोक आख़िर में, और जल्दी पहुँचने के बटन', hg: 'Saaf Today: pehle time blocks, unke neeche 24 ghante ka chakra, verse aakhir mein, aur jump buttons' },
   { en: 'To-do suggestions open only when you tap “Show suggestions”, and can be turned off', hi: 'टू-डू सुझाव “सुझाव देखें” दबाने पर ही खुलते हैं, और बंद भी हो सकते हैं', hg: 'To-do suggestions “Suggestions dekho” dabane par hi khulte hain, aur band bhi ho sakte hain' },

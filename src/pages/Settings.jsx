@@ -9,17 +9,18 @@ import { Card, Btn, Field, inputCls, toast, cx, PageHeader, Segmented } from '..
 import { Photo } from '../components/Photo.jsx'
 import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
-import { canPin } from '../lib/pin.js'
-import { NATIVE, shareNative, addWidget } from '../lib/native.js'
+import { NATIVE, shareNative, addWidget, askNotifications, openPhoneSettings, testReminder } from '../lib/native.js'
+import { planReminders } from '../lib/reminders.js'
+import { useNativeInfo } from '../components/nativeextras.jsx'
 import { blocksFor, fmtDate, fmt12, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
 import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
 import { aiAvailable } from '../lib/ai.js'
 import { DEMO, PICKED_DEMO, leaveDemo } from '../lib/demo.js'
-import { useT, usePick, LANGS } from '../lib/i18n.js'
+import { useT, usePick, LANGS, useLang } from '../lib/i18n.js'
 import { RestoreSheet, DeleteSheet, FeedbackSheet, ShareButtons } from '../components/account.jsx'
 import { ReportSheet } from '../components/report.jsx'
-import { APP_VERSION } from '../lib/version.js'
+import { APP_VERSION, ANDROID_APP } from '../lib/version.js'
 
 /* ───────── building blocks: grouped list rows like the phone's own settings ───────── */
 const TILE = { shyam: 'bg-[#2b3f97]', gold: 'bg-[#c99a2e]', teal: 'bg-[#0e8a83]', rose: 'bg-[#e0445a]', violet: 'bg-[#7c5cc4]', slate: 'bg-[#5b6480]', orange: 'bg-[#e07a3f]', sky: 'bg-[#2f86d6]' }
@@ -123,6 +124,18 @@ export default function Settings(props) {
             </div>
             <ChevronRight size={18} className="text-white/60" />
           </Card>
+
+          {/* website only: the Android app (iPhones cannot install it) */}
+          {!NATIVE && !isIOS() && (
+            <a href={ANDROID_APP.url} target="_blank" rel="noreferrer" className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-card p-3.5 hover:bg-line2/60 transition-colors">
+              <img src="./icon-192.png" alt="" className="w-11 h-11 rounded-xl shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-2 text-[15px] font-semibold">{pick({ en: 'Get the Android app', hi: 'Android ऐप डाउनलोड करें', hg: 'Android app download karo' })}{ANDROID_APP.beta && <span className="text-[10.5px] font-semibold rounded-md px-1.5 py-0.5 bg-gold-soft text-[#8a6412]">Beta</span>}</span>
+                <span className="block text-[12.5px] text-mut mt-0.5">{pick({ en: 'Widgets and a clock-style timer, same account', hi: 'विजेट और घड़ी जैसा टाइमर, वही अकाउंट', hg: 'Widget aur ghadi jaisa timer, wahi account' })}</span>
+              </span>
+              <span className="w-9 h-9 rounded-full bg-shyam text-white grid place-items-center shrink-0"><Download size={16} /></span>
+            </a>
+          )}
 
           <Group title={pick({ en: 'Sādhana', hi: 'साधना', hg: 'Sādhana' })}>
             <Row icon={Clock} tone="shyam" title={pick({ en: 'Day & schedule', hi: 'दिन और समय', hg: 'Din aur samay' })} value={`${fmt12(profile.wake || '04:00')}`} onClick={() => open('day')} />
@@ -407,7 +420,7 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
   }
   return (
     <SubPage title={t('set.reminders')}>
-      <Card className="p-4">
+      {NATIVE ? <PhoneReminders profile={profile} pick={pick} /> : <Card className="p-4">
         <div className="flex items-center gap-3">
           <span className="w-8 h-8 rounded-[10px] grid place-items-center text-white bg-[#e0445a] shrink-0"><Bell size={16} /></span>
           <div className="flex-1"><div className="text-[15px] font-medium">Block reminders</div><p className="text-[12.5px] text-mut mt-0.5">A notification at the end of every block, and on Ekādaśī morning.</p></div>
@@ -422,7 +435,7 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
           </> : <Btn disabled={busy} onClick={notifOn}>{busy ? 'Enabling…' : 'Enable reminders'}</Btn>}
         </div>
         {nmsg && <p className="text-[13px] mt-3 text-ink2">{nmsg}</p>}
-      </Card>
+      </Card>}
       <Card className="p-4 mt-4 flex items-center gap-3">
         <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Timer in the notification bar', hi: 'नोटिफ़िकेशन बार में टाइमर', hg: 'Notification bar mein timer' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'While a timer runs, it stays in the notification bar with its tag’s icon. Stop it from there or from the app.', hi: 'टाइमर चलते समय वह अपने टैग के आइकन के साथ नोटिफ़िकेशन बार में रहता है।', hg: 'Timer chalte waqt wo apne tag ke icon ke saath notification bar mein rehta hai.' })}</p></div>
         <Switch on={profile.timerNotes !== false} onChange={v => saveProfile({ timerNotes: v })} label="Timer notifications" />
@@ -431,11 +444,32 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
         <Row icon={Clock} tone="rose" title={pick({ en: 'Time lost', hi: 'व्यर्थ समय', hg: 'Time lost' })} onClick={() => addWidget('lost')} />
         <Row icon={PlayCircle} tone="shyam" title={pick({ en: 'Doing now, with tags', hi: 'अभी क्या कर रहे हैं, टैग के साथ', hg: 'Abhi kya kar rahe ho, tags ke saath' })} onClick={() => addWidget('now')} />
       </Group>}
-      {canPin() && profile.timerNotes !== false && <Card className="p-4 mt-4 flex items-center gap-3">
-        <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Cannot be swiped away', hi: 'स्वाइप से न हटे', hg: 'Swipe se na hate' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'The timer stays on the media card until you stop it. Music playing in another app will pause; if you start it again, the ordinary notification is used. Not used for Hearing, Kirtan, Phone or TV.', hi: 'टाइमर बंद करने तक मीडिया कार्ड पर रहता है। दूसरे ऐप का संगीत रुक जाएगा; उसे फिर चलाएँ तो साधारण नोटिफ़िकेशन आता है। श्रवण, कीर्तन, फ़ोन और टीवी में लागू नहीं।', hg: 'Timer band karne tak media card par rehta hai. Doosre app ka gaana ruk jayega; use phir chalaoge toh normal notification aata hai. Hearing, Kirtan, Phone aur TV mein lagu nahi.' })}</p></div>
-        <Switch on={profile.timerPin !== false} onChange={v => saveProfile({ timerPin: v })} label="Pin the timer" />
-      </Card>}
     </SubPage>
+  )
+}
+
+/** Android app: reminders kept on the phone, and access to the phone's screen time. */
+function PhoneReminders({ profile, pick }) {
+  const info = useNativeInfo()
+  const lang = useLang()
+  const [on, setOn] = useState(localStorage.getItem('bk-remind') !== '0')
+  const next = on ? planReminders(profile, null, lang, { days: 2 }).find(r => r.kind !== 'timer') : null
+  const set = v => { localStorage.setItem('bk-remind', v ? '1' : '0'); setOn(v); dispatchEvent(new Event('bk-remind')); if (v) askNotifications().catch(() => {}) }
+  return (
+    <>
+      <Card className="p-4">
+        <div className="flex items-center gap-3">
+          <span className="w-8 h-8 rounded-[10px] grid place-items-center text-white bg-[#e0445a] shrink-0"><Bell size={16} /></span>
+          <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Block reminders', hi: 'ब्लॉक रिमाइंडर', hg: 'Block reminder' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'As each block ends, before bed, and on Ekādaśī morning. They work without internet.', hi: 'हर ब्लॉक के बाद, सोने से पहले और एकादशी की सुबह। बिना इंटरनेट भी।', hg: 'Har block ke baad, sone se pehle aur Ekādaśī ki subah. Bina internet bhi.' })}</p></div>
+          <Switch on={on} onChange={set} label="Block reminders" />
+        </div>
+        {on && info && !info.notifications && <button onClick={() => askNotifications().then(ok => ok || openPhoneSettings('notifications'))} className="mt-3 w-full text-left text-[13px] rounded-xl bg-bad-soft text-bad p-3">{pick({ en: 'Notifications are off for this app. Tap to allow them.', hi: 'इस ऐप की सूचनाएँ बंद हैं। चालू करने के लिए टैप करें।', hg: 'Is app ki notification band hai. On karne ke liye tap karo.' })}</button>}
+        {on && <div className="flex items-center gap-3 mt-3"><Btn kind="secondary" size="sm" onClick={() => next && testReminder({ ...next, tag: 'test' })}>{pick({ en: 'Send test', hi: 'जाँच भेजें', hg: 'Test bhejo' })}</Btn>
+          {next && <span className="text-[12px] text-mut">{pick({ en: 'Next', hi: 'अगला', hg: 'Agla' })}: {new Date(next.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}</div>}
+      </Card>
+      {profile.notify && on && <p className="px-1.5 mt-1.5 text-[12px] text-mut">{pick({ en: 'If the web app also reminds you, turn it off there so each reminder comes once.', hi: 'वेब ऐप भी याद दिलाता हो तो वहाँ बंद कर दें, ताकि हर रिमाइंडर एक ही बार आए।', hg: 'Web app bhi reminder bhejta ho toh wahan band kar do, taaki har reminder ek hi baar aaye.' })}</p>}
+      {info && <Card className="mt-4 overflow-hidden"><Row icon={Smartphone} tone="violet" title={pick({ en: 'Screen time by itself', hi: 'स्क्रीन टाइम अपने आप', hg: 'Screen time apne aap' })} value={info.usage ? pick({ en: 'On', hi: 'चालू', hg: 'On' }) : pick({ en: 'Allow', hi: 'अनुमति दें', hg: 'Permission do' })} onClick={() => openPhoneSettings('usage').catch(e => toast(e?.message || String(e)))} last /></Card>}
+    </>
   )
 }
 

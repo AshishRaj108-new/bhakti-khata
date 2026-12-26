@@ -356,7 +356,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
       <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} profile={profile} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
       <AiFillSheet open={sheet?.type === 'aifill'} st={st} profile={profile} day={day} date={date} onClose={() => setSheet(null)} onSave={save} />
       <StartTimerSheet st={st} open={sheet?.type === 'timer'} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} />
-      <ScreenSheet open={sheet?.type === 'screen'} day={day} st={st} onClose={() => setSheet(null)} onSave={save} />
+      <ScreenSheet open={sheet?.type === 'screen'} day={day} date={date} st={st} onClose={() => setSheet(null)} onSave={save} />
       <DiarySheet open={sheet?.type === 'diary'} day={day} onClose={() => setSheet(null)} onSave={save} />
     </div>
   )

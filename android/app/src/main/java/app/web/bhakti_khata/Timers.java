@@ -42,7 +42,18 @@ final class Timers {
         tell();
     }
 
-    static synchronized void stop(Context c, String id) {
+    /** Until when the notification asks "save, discard or keep running?" after it was swiped away. */
+    static volatile long askUntil;
+
+    static void swiped(Context c) { askUntil = System.currentTimeMillis() + 30000; show(c); }
+    static void keep(Context c) { askUntil = 0; show(c); }
+    static boolean asking() { return askUntil > System.currentTimeMillis(); }
+
+    static void stop(Context c, String id) { end(c, id, "stop"); }
+    /** Ends the timer without saving its time. */
+    static void discard(Context c, String id) { end(c, id, "cancel"); }
+
+    private static synchronized void end(Context c, String id, String how) {
         JSONArray next = new JSONArray(), all = Store.timers(c);
         JSONObject gone = null;
         for (int i = 0; i < all.length(); i++) {
@@ -51,8 +62,9 @@ final class Timers {
             if (t.optString("id").equals(id)) gone = t; else next.put(t);
         }
         if (gone == null) return;
+        askUntil = 0;
         try {
-            queue(c, new JSONObject().put("type", "stop").put("id", id).put("kind", gone.optString("kind")).put("at", System.currentTimeMillis()));
+            queue(c, new JSONObject().put("type", how).put("id", id).put("kind", gone.optString("kind")).put("at", System.currentTimeMillis()));
         } catch (JSONException e) { return; }
         Store.put(c, "timers", next);
         show(c);
@@ -81,11 +93,12 @@ final class Timers {
             c.getSystemService(NotificationManager.class).cancel(Notes.ID);
             return;
         }
+        if (TimerService.running != null) { TimerService.running.draw(); return; }
         try { c.startForegroundService(service); }
         catch (RuntimeException e) {
             // Android does not allow it at this moment (for example right after a restart)
             Log.w("BhaktiKhata", "service not allowed now, plain notification used", e);
-            c.getSystemService(NotificationManager.class).notify(Notes.ID, Notes.plain(c, t));
+            c.getSystemService(NotificationManager.class).notify(Notes.ID, Notes.timer(c, t, asking()));
         }
     }
 }

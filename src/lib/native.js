@@ -4,14 +4,15 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { activitiesFor } from './catalog.js'
 import { artFor } from './notify.js'
 import { translate } from './i18n.js'
+import { ANDROID_APP } from './version.js'
 
 export const NATIVE = Capacitor.isNativePlatform()
 const N = NATIVE ? registerPlugin('BhaktiNative') : null
 
 const WORDS = {
-  en: { lost: 'Time is being lost', since: 'Since {t}', stop: 'Stop', ask: 'What are you doing now?', open: 'Open the app once to begin' },
-  hi: { lost: 'समय जा रहा है', since: '{t} से', stop: 'बंद करें', ask: 'अभी क्या कर रहे हैं?', open: 'शुरू करने के लिए एक बार ऐप खोलें' },
-  hg: { lost: 'Time ja raha hai', since: '{t} se', stop: 'Band karo', ask: 'Abhi kya kar rahe ho?', open: 'Shuru karne ke liye ek baar app kholo' },
+  en: { lost: 'Time is being lost', since: 'Since {t}', stopSave: 'Stop and save', askStop: 'Stop the timer?', save: 'Save', discard: 'Discard', keep: 'Keep running', logNow: 'Log now', later: 'In 30 min', ask: 'What are you doing now?', open: 'Open the app once to begin' },
+  hi: { lost: 'समय जा रहा है', since: '{t} से', stopSave: 'बंद करें, सेव करें', askStop: 'टाइमर बंद करें?', save: 'सेव करें', discard: 'बिना सेव हटाएँ', keep: 'चलने दें', logNow: 'अभी लिखें', later: '30 मिनट बाद', ask: 'अभी क्या कर रहे हैं?', open: 'शुरू करने के लिए एक बार ऐप खोलें' },
+  hg: { lost: 'Time ja raha hai', since: '{t} se', stopSave: 'Band karke save', askStop: 'Timer band karun?', save: 'Save karo', discard: 'Bina save', keep: 'Chalne do', logNow: 'Abhi likho', later: '30 min baad', ask: 'Abhi kya kar rahe ho?', open: 'Shuru karne ke liye ek baar app kholo' },
 }
 
 const sent = new Set()
@@ -35,7 +36,7 @@ export async function syncNative(profile, lang) {
   const r = await N.sync({
     timers, icons, tags: tags.map(a => ({ id: a.id, label: a.label, color: a.color })),
     text: { ...w, lostIdle: translate(lang, 'lost.idle'), lostRunning: w.lost },
-    pin: profile.timerPin !== false, notes: profile.timerNotes !== false, ready: true,
+    notes: profile.timerNotes !== false, ready: true,
   })
   if (!r.waiting) Object.keys(icons).forEach(k => sent.add(k))
   return !r.waiting
@@ -60,6 +61,25 @@ export const nativeTaps = async () => (await N.commands()).list
 export const nativeSaved = cid => N.ack({ ids: [cid] })
 
 export const askNotifications = async () => (N ? (await N.askNotifications()).granted : false)
+export const nativeInfo = async () => (N ? N.info() : null)
+export const openPhoneSettings = which => N.openSettings({ which })
+export const setReminders = list => N.remind({ list })
+export const testReminder = reminder => N.testReminder({ reminder })
+/** The reminder that opened the app, once: { block, date, route }. */
+export const nativeOpened = async () => (await N.opened()).reminder
+/** { total, apps } for a stretch of time, or null when the person has not allowed it. */
+export async function phoneScreenTime(from, to) { const r = await N.screenTime({ from, to }); return r.allowed ? { total: r.total, apps: r.apps } : null }
+/** The phone's own voice typing; Hindi, Hinglish and English words are understood. */
+export const listenNative = async prompt => (await N.listen({ lang: 'hi-IN', prompt })).text
+
+export const APK_URL = ANDROID_APP.url
+/** Test version only: was a newer APK published after this one was built? */
+export async function newerBuild() {
+  if (!N || !(await N.info()).app.endsWith('.beta')) return false
+  const r = await fetch('https://api.github.com/repos/AshishRaj108-new/bhakti-khata/releases/tags/beta')
+  const at = r.ok && (await r.json()).assets?.find(a => a.name.endsWith('.apk'))?.updated_at
+  return !!at && Date.parse(at) > __BUILD__ + 15 * 60000 // publishing itself takes a few minutes
+}
 export const addWidget = async which => (N ? (await N.addWidget({ which })).ok : false)
 export const printPage = name => N.print({ name })
 

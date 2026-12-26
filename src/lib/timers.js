@@ -98,7 +98,7 @@ export async function applyTaps(st, saveProfile, profile, { list, saved }) {
       else if (c.type === 'start') await switchNow(st, save, p, c.act, { at: c.at, id: c.id })
       else {
         const t = p.timers?.[c.id] || (c.kind === 'lost' ? lostTimer(p) : null)
-        if (t && c.at - t.start < 5000) await cancelTimer(save, p, t.id) // tapped by mistake
+        if (t && (c.type === 'cancel' || c.at - t.start < 5000)) await cancelTimer(save, p, t.id) // tapped by mistake
         else if (t) { out.min += await stopTimer(st, save, p, t.id, { endMs: c.at }); if (t.kind === 'lost') out.lost = t }
       }
       await saved(c.cid); out.n++

@@ -7,9 +7,8 @@ import { logicalNow, fmtClock, fmtDur, fromMin } from '../lib/time.js'
 import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
 import { Ico } from './icons.jsx'
 import { syncTimerNotes } from '../lib/notify.js'
-import { canPin, pinnable, pin, unpin, isPinned } from '../lib/pin.js'
 import { useT, useLang, usePick } from '../lib/i18n.js'
-import { NATIVE, syncNative, onNativeTaps, nativeTaps, nativeSaved, askNotifications } from '../lib/native.js'
+import { NATIVE, syncNative, onNativeTaps, nativeTaps, nativeSaved } from '../lib/native.js'
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now())
@@ -28,39 +27,19 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   const { map } = useMemo(() => activitiesFor(profile), [profile])
   const idsKey = all.map(t => t.id).join(',')
   const timersRef = useRef(all); timersRef.current = all
-  // the card's pause button: stop the timer and save its time
-  const stopRef = useRef(null)
-  stopRef.current = async t => {
-    const cur = t && (timersRef.current || []).find(x => x.id === t.id)
-    if (!cur) return
-    if (cur.kind === 'lost' || cur.date !== logicalNow(profile).date || elapsed(cur) > 4 * 3600e3) { setStopping(cur); return }
-    try { const m = await stopTimer(st, saveProfile, profile, cur.id); toast(`${map[cur.act]?.label || 'Timer'}: ${fmtDur(m)} added`); onSaved?.() }
-    catch (e) { console.error(e); toast(`Could not stop: ${e?.message || e}`) }
-  }
-  // notification panel. On Android the timer sits on the media card, which cannot be swiped away;
-  // where that is not possible, one ordinary notification per running timer.
+  // notification panel (website): one entry per running timer; if it is swiped away, it comes back
   useEffect(() => {
     if (NATIVE) return // the Android app has its own (below)
-    const on = profile?.timerNotes !== false
-    const notes = () => {
-      const list = timersRef.current || []
-      syncTimerNotes(isPinned() ? [] : list, t => map[t.act], { enabled: on }).catch(() => {})
-    }
-    const list = timersRef.current || []
-    const main = list.find(t => t.kind === 'lost') || list[0]
-    if (on && canPin() && profile?.timerPin !== false && list.length && list.every(pinnable)) pin(main, map[main.act], { onStop: t => stopRef.current?.(t), changed: notes }).catch(() => {})
-    else unpin()
-    notes()
-    const v = () => document.visibilityState === 'visible' && notes()
+    const f = () => syncTimerNotes(timersRef.current || [], t => map[t.act], { enabled: profile?.timerNotes !== false }).catch(() => {})
+    f(); const v = () => document.visibilityState === 'visible' && f()
     const tick = setInterval(v, 20000)
     document.addEventListener('visibilitychange', v); return () => { clearInterval(tick); document.removeEventListener('visibilitychange', v) }
-  }, [idsKey, profile?.timerNotes, profile?.timerPin]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => unpin(), [])
+  }, [idsKey, profile?.timerNotes]) // eslint-disable-line react-hooks/exhaustive-deps
   // Android app: save the taps made on the widgets, then show the current timers there
   const lang = useLang()
   const [reason, setReason] = useState(null)
   const live = useRef({}); live.current = { profile, lang }
-  const look = JSON.stringify([idsKey, lang, profile?.recentNow, profile?.tagColors, profile?.hiddenActs, profile?.customActs, profile?.timerPin, profile?.timerNotes])
+  const look = JSON.stringify([idsKey, lang, profile?.recentNow, profile?.tagColors, profile?.hiddenActs, profile?.customActs, profile?.timerNotes])
   const catchUp = async () => {
     try {
       const r = await applyTaps(st, saveProfile, live.current.profile, { list: nativeTaps, saved: nativeSaved })
@@ -71,7 +50,6 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   }
   useEffect(() => { if (NATIVE) catchUp() }, [look]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => (NATIVE ? onNativeTaps(catchUp) : undefined), []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (NATIVE && all.length && !localStorage.getItem('bk-asked-notes')) { localStorage.setItem('bk-asked-notes', '1'); askNotifications().catch(() => {}) } }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // tapping that notification opens the stop screen
   useEffect(() => {
     const open = id => { const t = (timersRef.current || []).find(x => x.id === id); if (t) setStopping(t) }

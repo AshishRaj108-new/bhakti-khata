@@ -11,6 +11,7 @@ import { Card, Sheet, Btn, cx, toast, spring, inputCls } from './ui.jsx'
 import { Ico } from './icons.jsx'
 import { useNow } from './timers.jsx'
 import { useT } from '../lib/i18n.js'
+import { NATIVE, listenNative } from '../lib/native.js'
 
 /**
  * "Doing now": tap what you are doing; the app keeps the clock and fills the blocks.
@@ -98,7 +99,11 @@ export function AiFillSheet({ open, onClose, st, profile, day, date, onSave }) {
   const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
   useEffect(() => { if (open) { setItems(null); setErr('') } else rec.current?.stop() }, [open])
 
-  const listen = () => {
+  const listen = async () => {
+    if (NATIVE) {
+      try { const t = await listenNative('4:30 utha, 5 se 7 japa…'); if (t) setText(v => (v ? v + ' ' : '') + t) } catch (e) { setErr(e?.message || String(e)) }
+      return
+    }
     if (listening) { rec.current?.stop(); return }
     const r = new SR(); r.lang = 'hi-IN'; r.interimResults = false; r.continuous = true
     r.onresult = e => { const t = [...e.results].slice(e.resultIndex).map(x => x[0].transcript).join(' '); setText(v => (v ? v + ' ' : '') + t) }
@@ -135,7 +140,7 @@ export function AiFillSheet({ open, onClose, st, profile, day, date, onSave }) {
           <div className="relative">
             <textarea className={cx(inputCls, 'h-36 py-3 resize-none pr-12')} value={text} onChange={e => setText(e.target.value)}
               placeholder={'Example: 4:30 utha, 5 se 7 japa, 7 se 7:30 nahana, 9 se 1 college, 2 se 3 phone chalaya, shaam 6 se 7 mandir'} />
-            {SR && (
+            {(SR || NATIVE) && (
               <button onClick={listen} aria-label={listening ? 'Stop listening' : 'Speak'}
                 className={cx('absolute right-2 bottom-2 w-9 h-9 rounded-full grid place-items-center', listening ? 'bg-bad text-white animate-pulse' : 'bg-line2 text-ink2 hover:bg-line')}>
                 {listening ? <MicOff size={16} /> : <Mic size={16} />}

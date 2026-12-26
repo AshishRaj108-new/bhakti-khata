@@ -2,6 +2,7 @@ package app.web.bhakti_khata;
 
 import android.Manifest;
 import android.appwidget.AppWidgetManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -10,7 +11,10 @@ import android.os.Build;
 import android.os.CancellationSignal;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.Settings;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
+import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.credentials.Credential;
@@ -27,6 +31,7 @@ import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -68,7 +73,6 @@ public class BhaktiNativePlugin extends Plugin {
                 .putString("timers", call.getArray("timers", new JSArray()).toString())
                 .putString("tags", call.getArray("tags", new JSArray()).toString())
                 .putString("text", call.getObject("text", new JSObject()).toString())
-                .putBoolean("pin", Boolean.TRUE.equals(call.getBoolean("pin", true)))
                 .putBoolean("notes", Boolean.TRUE.equals(call.getBoolean("notes", true)))
                 .putBoolean("ready", Boolean.TRUE.equals(call.getBoolean("ready", true)))
                 .apply();
@@ -113,6 +117,73 @@ public class BhaktiNativePlugin extends Plugin {
         AppWidgetManager m = AppWidgetManager.getInstance(getContext());
         boolean ok = m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(getContext(), w), null, null);
         call.resolve(new JSObject().put("ok", ok));
+    }
+
+    /** Reminders for the coming days, replacing the earlier list. */
+    @PluginMethod
+    public void remind(PluginCall call) {
+        synchronized (Reminders.class) { Store.put(getContext(), "reminders", call.getArray("list", new JSArray())); }
+        Reminders.schedule(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void testReminder(PluginCall call) {
+        Reminders.post(getContext(), call.getObject("reminder", new JSObject()));
+        call.resolve();
+    }
+
+    /** The reminder that was tapped to open the app, once. */
+    @PluginMethod
+    public void opened(PluginCall call) {
+        String o = Store.prefs(getContext()).getString("opened", null);
+        Store.prefs(getContext()).edit().remove("opened").apply();
+        JSObject r = new JSObject();
+        try { if (o != null) r.put("reminder", new JSONObject(o)); } catch (JSONException e) { /* nothing */ }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void info(PluginCall call) {
+        call.resolve(new JSObject().put("app", getContext().getPackageName()).put("notifications", getContext().getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()).put("usage", ScreenTime.allowed(getContext())));
+    }
+
+    /** which: "usage" (screen time access) or "notifications" */
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        Uri me = Uri.parse("package:" + getContext().getPackageName());
+        boolean usage = "usage".equals(call.getString("which"));
+        try { getActivity().startActivity(usage ? new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, me) : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName())); }
+        catch (ActivityNotFoundException e) {
+            // some phones only have the list of all apps
+            try { getActivity().startActivity(usage ? new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me)); }
+            catch (ActivityNotFoundException none) { call.reject("This phone has no such settings page"); return; }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void screenTime(PluginCall call) {
+        if (!ScreenTime.allowed(getContext())) { call.resolve(new JSObject().put("allowed", false)); return; }
+        try {
+            JSONObject r = ScreenTime.between(getContext(), call.getData().optLong("from"), call.getData().optLong("to"));
+            call.resolve(new JSObject().put("allowed", true).put("total", r.get("total")).put("apps", r.get("apps")));
+        } catch (JSONException | RuntimeException e) { call.reject("Could not read the screen time: " + e.getMessage()); }
+    }
+
+    /** The phone's own voice typing. */
+    @PluginMethod
+    public void listen(PluginCall call) {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, call.getString("lang", "hi-IN")).putExtra(RecognizerIntent.EXTRA_PROMPT, call.getString("prompt", ""));
+        try { startActivityForResult(call, i, "heard"); } catch (ActivityNotFoundException e) { call.reject("Voice typing is not available on this phone"); }
+    }
+
+    @ActivityCallback
+    private void heard(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        java.util.ArrayList<String> t = r.getData() == null ? null : r.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        call.resolve(new JSObject().put("text", t == null || t.isEmpty() ? "" : t.get(0)));
     }
 
     @PluginMethod

@@ -2,15 +2,22 @@ import { useEffect, useState } from 'react'
 import { ImageUp, Plus, X, Sparkles } from 'lucide-react'
 import { readScreenTime } from '../lib/ai.js'
 import { fmtDur } from '../lib/time.js'
+import { NATIVE, openPhoneSettings } from '../lib/native.js'
+import { screenTimeOf } from '../lib/screentime.js'
+import { useNativeInfo } from './nativeextras.jsx'
+import { usePick } from '../lib/i18n.js'
 import { Sheet, Btn, Field, Label, inputCls, Stepper, cx, toast } from './ui.jsx'
 
 /** Screen time for a day: read from screenshots with the free AI, or typed in. */
-export function ScreenSheet({ open, onClose, day, onSave, st }) {
+export function ScreenSheet({ open, onClose, day, date, onSave, st }) {
   const [total, setTotal] = useState(0)
   const [apps, setApps] = useState([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  useEffect(() => { if (open) { setTotal(day?.screen?.total || 0); setApps(day?.screen?.apps || []); setErr('') } }, [open, day])
+  const [auto, setAuto] = useState(false)
+  const info = useNativeInfo()
+  const pick = usePick()
+  useEffect(() => { if (open) { setTotal(day?.screen?.total || 0); setApps(day?.screen?.apps || []); setErr(''); setAuto(false) } }, [open, day])
   const read = async e => {
     const files = e.target.files; if (!files?.length) return
     setBusy(true); setErr('')
@@ -18,10 +25,23 @@ export function ScreenSheet({ open, onClose, day, onSave, st }) {
     catch (x) { setErr(x.message || 'Could not read the screenshot. Type the numbers instead.') }
     setBusy(false); e.target.value = ''
   }
+  const fromPhone = async () => {
+    if (!info.usage) return openPhoneSettings('usage').catch(e => setErr(e?.message || String(e)))
+    try { const r = await screenTimeOf(date); if (r) { setTotal(r.total); setApps(r.apps); setAuto(true) } } catch (e) { setErr(e?.message || String(e)) }
+  }
   const setApp = (i, k, v) => setApps(a => a.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   return (
     <Sheet open={open} onClose={onClose} title="Screen time" subtitle="From your phone’s Digital Wellbeing (Android) or Screen Time (iPhone)"
-      footer={<Btn className="w-full" size="lg" onClick={() => onSave({ ...(day || {}), screen: { total, apps: apps.filter(a => a.name && a.min > 0), at: Date.now() } })}>Save</Btn>}>
+      footer={<Btn className="w-full" size="lg" onClick={() => onSave({ ...(day || {}), screen: { total, apps: apps.filter(a => a.name && a.min > 0), at: Date.now(), ...(auto ? { auto: true } : {}) } })}>Save</Btn>}>
+      {NATIVE && info && (
+        <div className="rounded-2xl border border-line bg-good-soft p-4 mb-3">
+          <div className="text-[14px] font-semibold">{pick({ en: 'From this phone, by itself', hi: 'इसी फ़ोन से, अपने आप', hg: 'Isi phone se, apne aap' })}</div>
+          <p className="text-[12px] text-mut mt-0.5">{info.usage
+            ? pick({ en: 'Allowed. Every day is filled in by itself; tap to read it again now.', hi: 'अनुमति है। हर दिन अपने आप भरता है; अभी फिर पढ़ने के लिए टैप करें।', hg: 'Permission mil gayi. Har din apne aap bharta hai; abhi dobara padhne ke liye tap karo.' })
+            : pick({ en: 'Allow “Bhakti Khata” under Usage access. If the switch is grey: App info → ⋮ → Allow restricted settings.', hi: 'Usage access में “Bhakti Khata” चालू करें। स्विच बंद-सा दिखे तो: App info → ⋮ → Allow restricted settings।', hg: 'Usage access mein “Bhakti Khata” on karo. Switch dabta na ho toh: App info → ⋮ → Allow restricted settings.' })}</p>
+          <button onClick={fromPhone} className="mt-3 h-9 px-3 rounded-lg bg-good text-white text-[13px] font-medium">{info.usage ? pick({ en: 'Read now', hi: 'अभी पढ़ें', hg: 'Abhi padho' }) : pick({ en: 'Allow', hi: 'अनुमति दें', hg: 'Permission do' })}</button>
+        </div>
+      )}
       <div className="rounded-2xl border border-line bg-[#f5f7ff] p-4 mb-5">
         <div className="flex items-start gap-3">
           <Sparkles size={18} className="text-shyam mt-0.5 shrink-0" />

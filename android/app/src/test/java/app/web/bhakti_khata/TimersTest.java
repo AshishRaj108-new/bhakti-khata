@@ -27,6 +27,7 @@ import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowAlarmManager;
 import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowNotificationManager;
 import org.robolectric.shadows.ShadowService;
@@ -42,18 +43,11 @@ public class TimersTest {
         JSONArray tags = new JSONArray();
         String[][] t = { { "japa", "Japa", "#0e8a83" }, { "shravan", "Hearing", "#0e8a83" }, { "pathan", "Reading", "#0e8a83" }, { "seva", "Service", "#0e8a83" }, { "padhai", "Study / Classes", "#4967cf" }, { "kaam", "Work", "#4967cf" } };
         for (String[] x : t) tags.put(new JSONObject().put("id", x[0]).put("label", x[1]).put("color", x[2]));
-        Store.prefs(c).edit().putBoolean("ready", true).putString("tags", tags.toString()).putString("text", "{\"lost\":\"Time ja raha hai\",\"lostRunning\":\"Time ja raha hai\",\"lostIdle\":\"Kisi cheez ne dhyan kheench liya\",\"since\":\"{t} se\",\"stop\":\"Band karo\",\"ask\":\"Abhi kya kar rahe ho?\"}").commit();
+        Store.prefs(c).edit().putBoolean("ready", true).putString("tags", tags.toString()).putString("text", "{\"lost\":\"Time ja raha hai\",\"lostRunning\":\"Time ja raha hai\",\"lostIdle\":\"Kisi cheez ne dhyan kheench liya\",\"since\":\"{t} se\",\"stopSave\":\"Band karke save\",\"askStop\":\"Timer band karun?\",\"save\":\"Save karo\",\"discard\":\"Bina save\",\"keep\":\"Chalne do\",\"ask\":\"Abhi kya kar rahe ho?\"}").commit();
     }
 
     private void tap(String action, String kind, String act, String id) {
         new TimerReceiver().onReceive(c, new Intent(action).putExtra("kind", kind).putExtra("act", act).putExtra("id", id));
-    }
-
-    private Notification shown() {
-        Intent s = ((ShadowApplication) Shadow.extract(c)).peekNextStartedService();
-        assertEquals(TimerService.class.getName(), s.getComponent().getClassName());
-        ServiceController<TimerService> svc = Robolectric.buildService(TimerService.class, s).create().startCommand(0, 1);
-        return ((ShadowService) Shadow.extract(svc.get())).getLastForegroundNotification();
     }
 
     @Test
@@ -74,16 +68,66 @@ public class TimersTest {
     }
 
     @Test
-    public void theNotificationStaysWhileTheTimerRuns() {
+    public void swipedAwayItComesBackAndAsks() throws Exception {
         tap("START", "now", "japa", "");
-        Notification n = shown();
+        ServiceController<TimerService> svc = Robolectric.buildService(TimerService.class).create().startCommand(0, 1);
+        ShadowService shown = Shadow.extract(svc.get());
+        Notification n = shown.getLastForegroundNotification();
         assertTrue((n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
-        assertNotNull(n.deleteIntent);
-        assertEquals("Band karo", n.actions[0].title.toString());
-        boolean card = android.os.Build.VERSION.SDK_INT >= 34;
-        assertEquals(card, n.extras.get(Notification.EXTRA_MEDIA_SESSION) != null);
-        assertEquals(!card, n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER));
-        assertTrue(n.extras.getString(Notification.EXTRA_TITLE).startsWith("Japa"));
+        assertNull(n.extras.get(Notification.EXTRA_MEDIA_SESSION));
+        View v = n.bigContentView.apply(c, new FrameLayout(c));
+        assertEquals("Japa", ((TextView) v.findViewById(R.id.title)).getText().toString());
+        assertEquals(View.GONE, v.findViewById(R.id.ask).getVisibility());
+
+        tap("SWIPED", null, null, null);
+        Notification again = shown.getLastForegroundNotification();
+        assertNotSame(n, again);
+        v = again.bigContentView.apply(c, new FrameLayout(c));
+        assertEquals("Timer band karun?", ((TextView) v.findViewById(R.id.title)).getText().toString());
+        assertEquals(View.VISIBLE, v.findViewById(R.id.ask).getVisibility());
+        assertEquals(1, Store.timers(c).length()); // still running
+
+        // nothing chosen: after half a minute it is the ordinary timer again
+        Timers.askUntil = 1;
+        svc.get().draw();
+        assertEquals(View.GONE, shown.getLastForegroundNotification().bigContentView.apply(c, new FrameLayout(c)).findViewById(R.id.ask).getVisibility());
+
+        tap("DISCARD", null, null, Store.main(c).getString("id"));
+        JSONArray q = Store.queue(c);
+        assertEquals("cancel", q.getJSONObject(q.length() - 1).getString("type"));
+        assertEquals(0, Store.timers(c).length());
+        svc.destroy();
+    }
+
+    @Test
+    public void reminders() throws Exception {
+        long now = System.currentTimeMillis();
+        JSONObject r = new JSONObject().put("title", "8 am–12 pm ka block poora hua").put("body", "Ye chaar ghante kahan gaye?").put("block", 1).put("date", "2026-12-26").put("tag", "b1");
+        JSONArray list = new JSONArray().put(new JSONObject(r.toString()).put("at", now - 60000)).put(new JSONObject(r.toString()).put("tag", "old").put("at", now - 5 * 3600000L))
+            .put(new JSONObject(r.toString()).put("tag", "tm").put("kind", "timer").put("at", now - 1000)).put(new JSONObject(r.toString()).put("tag", "b2").put("at", now + 3600000));
+        Store.put(c, "reminders", list);
+        tap("REMIND", null, null, null);
+        ShadowNotificationManager nm = Shadow.extract(c.getSystemService(NotificationManager.class));
+        assertEquals(1, nm.size()); // not the old one, and no timer is running
+        Notification n = nm.getNotification("b1", Notes.ID + 1);
+        assertEquals(2, n.actions.length);
+        assertEquals(1, Store.list(c, "reminders").length());
+        ShadowAlarmManager am = Shadow.extract(c.getSystemService(android.app.AlarmManager.class));
+        assertEquals(now + 3600000, am.peekNextScheduledAlarm().getTriggerAtMs(), 1500);
+        Reminders.snooze(c, r.toString());
+        assertEquals(0, nm.size());
+        assertTrue(am.peekNextScheduledAlarm().getTriggerAtMs() <= now + 31 * 60000);
+    }
+
+    @Test
+    public void screenTimeCountsOneAppAtATime() {
+        int on = 1, off = 2, dark = 16; long m = 60000;
+        java.util.List<Object[]> e = new java.util.ArrayList<>();
+        Object[][] x = { { on, "yt", 5 * m }, { off, "yt", 15 * m }, { on, "yt", 15 * m }, { on, "wa", 20 * m }, { off, "yt", 20 * m }, { dark, "android", 30 * m }, { on, "wa", 40 * m } };
+        for (Object[] o : x) e.add(o);
+        java.util.Map<String, Long> r = ScreenTime.add(e, 10 * m, 45 * m);
+        assertEquals(10 * m, (long) r.get("yt")); // 10-15 and 15-20
+        assertEquals(15 * m, (long) r.get("wa")); // 20-30 and 40-45
     }
 
     @Test
@@ -111,6 +155,16 @@ public class TimersTest {
         new TimerReceiver().onReceive(c, sent);
         assertEquals("pathan", Store.find(c, false).getString("act"));
         assertEquals(before + 1, Store.queue(c).length());
+    }
+
+    @Test
+    public void picturesOfTheNotification() throws Exception {
+        java.io.InputStream in = getClass().getResourceAsStream("/japa.png");
+        java.nio.file.Files.copy(in, Store.iconFile(c, "japa").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        JSONObject t = new JSONObject().put("id", "x").put("kind", "now").put("act", "japa").put("label", "Japa").put("color", "#0e8a83").put("start", System.currentTimeMillis() - 1474000);
+        draw("note-big", Notes.view(c, t, R.layout.note_big, false), 344, 164); draw("note-ask", Notes.view(c, t, R.layout.note_big, true), 344, 164);
+        draw("note-small", Notes.view(c, t, R.layout.note_small, false), 344, 48); draw("note-small-ask", Notes.view(c, t, R.layout.note_small, true), 344, 48);
+        draw("note-lost", Notes.view(c, new JSONObject(t.toString()).put("kind", "lost").put("act", "").put("label", "Time ja raha hai").put("color", "#e0445a"), R.layout.note_big, false), 344, 164);
     }
 
     /** Pictures of the widgets, in app/build/widgets */

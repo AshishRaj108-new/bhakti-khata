@@ -14,6 +14,7 @@ import { Login, Onboarding } from './pages/Auth.jsx'
 import { Landing, isInstalled } from './pages/Landing.jsx'
 import { Guide, Spotlight, HelpSheet } from './components/guide.jsx'
 import { SyncPill, WhatsNewSheet } from './components/account.jsx'
+import { NativeExtras } from './components/nativeextras.jsx'
 import { JapaCheck } from './components/japacheck.jsx'
 import { LangContext, initialLang, rememberLang, translate } from './lib/i18n.js'
 import { initialTheme, applyTheme, watchSystemTheme } from './lib/theme.js'
@@ -218,6 +219,8 @@ export default function App() {
         <Spotlight open={spot} lang={lang} onClose={() => setSpot(false)} />
         <HelpSheet open={help} onClose={() => setHelp(false)} lang={lang} onGuide={() => { setHelp(false); setGuide(true) }} onSpot={openSpot} />
         <WhatsNewSheet open={news && !guide} onClose={closeNews} />
+        <NativeExtras st={st} profile={profile} lang={lang} saves={reloadKey} onSaved={() => setReloadKey(k => k + 1)}
+          onOpen={r => { if (r.route) location.hash = '#/' + r.route; else { location.hash = '#/'; setIntent({ block: r.block, date: r.date }) } }} />
         <JapaCheck st={st} profile={profile} onSaved={() => setReloadKey(k => k + 1)} />
       </div>
     </MotionConfig>
