@@ -44,6 +44,7 @@ export async function syncNative(profile, lang) {
 /** Signed out: nothing of this account stays on the widgets. */
 export async function clearNative() {
   if (!N) return
+  localStorage.removeItem('bk-screen-ok') // the next account is asked about screen time again
   const { list } = await N.commands()
   if (list.length) await N.ack({ ids: list.map(c => c.cid) })
   await N.sync({ timers: [], tags: [], icons: {}, text: {}, ready: false })

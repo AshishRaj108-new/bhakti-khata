@@ -11,7 +11,7 @@ import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
 import { NATIVE, shareNative, addWidget, askNotifications, openPhoneSettings, testReminder } from '../lib/native.js'
 import { planReminders } from '../lib/reminders.js'
-import { useNativeInfo } from '../components/nativeextras.jsx'
+import { useNativeInfo, ScreenConsent } from '../components/nativeextras.jsx'
 import { blocksFor, fmtDate, fmt12, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
 import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
@@ -453,6 +453,7 @@ function PhoneReminders({ profile, pick }) {
   const info = useNativeInfo()
   const lang = useLang()
   const [on, setOn] = useState(localStorage.getItem('bk-remind') !== '0')
+  const [ask, setAsk] = useState(false)
   const next = on ? planReminders(profile, null, lang, { days: 2 }).find(r => r.kind !== 'timer') : null
   const set = v => { localStorage.setItem('bk-remind', v ? '1' : '0'); setOn(v); dispatchEvent(new Event('bk-remind')); if (v) askNotifications().catch(() => {}) }
   return (
@@ -468,7 +469,8 @@ function PhoneReminders({ profile, pick }) {
           {next && <span className="text-[12px] text-mut">{pick({ en: 'Next', hi: 'अगला', hg: 'Agla' })}: {new Date(next.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}</div>}
       </Card>
       {profile.notify && on && <p className="px-1.5 mt-1.5 text-[12px] text-mut">{pick({ en: 'If the web app also reminds you, turn it off there so each reminder comes once.', hi: 'वेब ऐप भी याद दिलाता हो तो वहाँ बंद कर दें, ताकि हर रिमाइंडर एक ही बार आए।', hg: 'Web app bhi reminder bhejta ho toh wahan band kar do, taaki har reminder ek hi baar aaye.' })}</p>}
-      {info && <Card className="mt-4 overflow-hidden"><Row icon={Smartphone} tone="violet" title={pick({ en: 'Screen time by itself', hi: 'स्क्रीन टाइम अपने आप', hg: 'Screen time apne aap' })} value={info.usage ? pick({ en: 'On', hi: 'चालू', hg: 'On' }) : pick({ en: 'Allow', hi: 'अनुमति दें', hg: 'Permission do' })} onClick={() => openPhoneSettings('usage').catch(e => toast(e?.message || String(e)))} last /></Card>}
+      {info && <Card className="mt-4 overflow-hidden"><Row icon={Smartphone} tone="violet" title={pick({ en: 'Screen time by itself', hi: 'स्क्रीन टाइम अपने आप', hg: 'Screen time apne aap' })} value={info.screen ? pick({ en: 'On', hi: 'चालू', hg: 'On' }) : pick({ en: 'Allow', hi: 'अनुमति दें', hg: 'Permission do' })} onClick={() => setAsk(true)} last /></Card>}
+      <ScreenConsent open={ask} onClose={() => setAsk(false)} info={info} />
     </>
   )
 }

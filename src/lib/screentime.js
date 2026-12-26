@@ -1,14 +1,22 @@
-// Screen time filled in by itself in the Android app, once the person allows it in the phone's settings.
+// Screen time filled in by itself in the Android app: only after the person says yes in the app and allows it in the phone's settings.
 import { NATIVE, phoneScreenTime } from './native.js'
 import { addDays, iso, parseIso } from './time.js'
 
-/** Midnight to midnight, like the phone's own Digital Wellbeing. */
-export const screenTimeOf = date => phoneScreenTime(parseIso(date).getTime(), parseIso(addDays(date, 1)).getTime())
+const KEY = 'bk-screen-ok'
+/** Did the person say yes to the explanation (ScreenConsent)? Forgotten on sign-out, so the next account is asked again. */
+export const screenOk = () => localStorage.getItem(KEY) === '1'
+export function setScreenOk(yes) {
+  if (yes) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY)
+  dispatchEvent(new Event('bk-screen'))
+}
+
+/** Midnight to midnight, like the phone's own Digital Wellbeing. Reads nothing without that yes. */
+export const screenTimeOf = async date => screenOk() && phoneScreenTime(parseIso(date).getTime(), parseIso(addDays(date, 1)).getTime())
 
 let last = 0
 /** Updates today and yesterday; numbers typed by hand are never replaced. Returns how many days changed. */
 export async function autoScreenTime(st) {
-  if (!NATIVE || Date.now() - last < 5 * 60000) return 0
+  if (!NATIVE || !screenOk() || Date.now() - last < 5 * 60000) return 0
   last = Date.now()
   let n = 0
   const today = iso(new Date())

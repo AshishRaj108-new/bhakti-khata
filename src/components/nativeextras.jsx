@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Download, X } from 'lucide-react'
-import { NATIVE, onNativeTaps, nativeOpened, nativeInfo, setReminders, askNotifications, newerBuild, APK_URL } from '../lib/native.js'
+import { Clock, CloudUpload, Download, Eye, Lock, X } from 'lucide-react'
+import { NATIVE, onNativeTaps, nativeOpened, nativeInfo, setReminders, askNotifications, newerBuild, openPhoneSettings, APK_URL } from '../lib/native.js'
 import { planReminders } from '../lib/reminders.js'
-import { autoScreenTime } from '../lib/screentime.js'
+import { autoScreenTime, screenOk, setScreenOk } from '../lib/screentime.js'
 import { logicalNow } from '../lib/time.js'
 import { usePick } from '../lib/i18n.js'
+import { Sheet, Btn, toast } from './ui.jsx'
 
 /** What the Android app does besides the website: reminders on the phone, screen time, and news of an update. */
 export function NativeExtras({ st, profile, lang, saves, onOpen, onSaved }) {
@@ -28,9 +29,9 @@ export function NativeExtras({ st, profile, lang, saves, onOpen, onSaved }) {
       remind().catch(console.error) // on leaving too: blocks filled just now need no reminder
       if (document.visibilityState === 'visible') autoScreenTime(st).then(n => n && onSaved()).catch(console.error)
     }
-    document.addEventListener('visibilitychange', v); addEventListener('bk-remind', v); v()
+    document.addEventListener('visibilitychange', v); addEventListener('bk-remind', v); addEventListener('bk-screen', v); v()
     const off = onNativeTaps(() => nativeOpened().then(r => r && onOpen(r)).catch(() => {}))
-    return () => { document.removeEventListener('visibilitychange', v); removeEventListener('bk-remind', v); off() }
+    return () => { document.removeEventListener('visibilitychange', v); removeEventListener('bk-remind', v); removeEventListener('bk-screen', v); off() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <AnimatePresence>
@@ -46,13 +47,52 @@ export function NativeExtras({ st, profile, lang, saves, onOpen, onSaved }) {
   )
 }
 
-/** Notification and screen-time access, read again whenever the person comes back from the phone's settings. */
+/** Notification and screen-time access, read again whenever the person comes back from the phone's settings.
+ *  `screen`: allowed in the phone and agreed to in the app. */
 export function useNativeInfo() {
   const [info, setInfo] = useState(null)
   useEffect(() => {
     if (!NATIVE) return
-    const f = () => document.visibilityState === 'visible' && nativeInfo().then(setInfo).catch(() => {})
-    f(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f)
+    const f = () => document.visibilityState === 'visible' && nativeInfo().then(i => setInfo({ ...i, screen: i.usage && screenOk() })).catch(() => {})
+    f(); document.addEventListener('visibilitychange', f); addEventListener('bk-screen', f)
+    return () => { document.removeEventListener('visibilitychange', f); removeEventListener('bk-screen', f) }
   }, [])
   return info
+}
+
+/** Says what is read, where it goes and how to stop it, before the phone's permission page is opened. */
+export function ScreenConsent({ open, onClose, info }) {
+  const pick = usePick()
+  const on = !!info?.screen
+  const phone = () => openPhoneSettings('usage').catch(e => toast(e?.message || String(e)))
+  const yes = () => { setScreenOk(true); onClose(); if (!info?.usage) phone() }
+  const stop = () => { setScreenOk(false); onClose(); toast(pick({ en: 'Stopped. Days already saved stay.', hi: 'बंद हो गया। पहले के दिन सेव रहेंगे।', hg: 'Band ho gaya. Pehle ke din save rahenge.' })) }
+  const rows = [
+    [Clock, { en: 'What is read', hi: 'क्या पढ़ा जाएगा', hg: 'Kya padhega' }, { en: 'Which app was open and for how long, today and yesterday, or on a day you choose yourself.', hi: 'कौन-सा ऐप कितनी देर खुला रहा: आज और कल का, या जो दिन आप खुद चुनें।', hg: 'Kaunsi app kitni der khuli rahi: aaj aur kal ka, ya jo din aap khud chuno.' }],
+    [Lock, { en: 'What is not read', hi: 'क्या नहीं पढ़ा जाएगा', hg: 'Kya nahi padhega' }, { en: 'Nothing inside any app: no messages, photos, passwords or what you watched.', hi: 'किसी ऐप के अंदर का कुछ नहीं: न मैसेज, न फ़ोटो, न पासवर्ड, न यह कि आपने क्या देखा।', hg: 'Kisi app ke andar ka kuch nahi: na message, na photo, na password, na yeh ki aapne kya dekha.' }],
+    [CloudUpload, { en: 'Where it is saved', hi: 'कहाँ सेव होगा', hg: 'Kahan save hoga' }, { en: 'In your own Bhakti Khata account, on the internet: the day’s total and up to eight apps with their minutes.', hi: 'इंटरनेट पर आपके अपने भक्ति खाता अकाउंट में: दिन का कुल समय और ज़्यादा से ज़्यादा आठ ऐप के मिनट।', hg: 'Internet par aapke apne Bhakti Khata account mein: din ka total aur zyada se zyada 8 apps ke minute.' }],
+    [Eye, { en: 'Who sees it', hi: 'कौन देखेगा', hg: 'Kaun dekhega' }, { en: 'You, and your mentor if you added one. If you press AI review, the average and top apps are sent to the AI. We never use it for ads.', hi: 'आप, और आपके मेंटर अगर आपने जोड़े हों। AI रिव्यू दबाने पर औसत और मुख्य ऐप AI को भेजे जाते हैं। हम इसे विज्ञापन के लिए कभी इस्तेमाल नहीं करते।', hg: 'Aap, aur aapke mentor agar aapne jode hon. AI review dabane par average aur top apps AI ko jaate hain. Hum ise ads ke liye kabhi use nahi karte.' }],
+  ]
+  return (
+    <Sheet open={open} onClose={onClose} title={pick({ en: 'Screen time by itself', hi: 'स्क्रीन टाइम अपने आप', hg: 'Screen time apne aap' })}
+      subtitle={on ? pick({ en: 'It is on', hi: 'अभी चालू है', hg: 'Abhi chalu hai' }) : pick({ en: 'Read this first, then decide', hi: 'पहले यह पढ़ लें, फिर तय करें', hg: 'Pehle yeh padh lo, phir tay karo' })}
+      footer={on
+        ? <div className="grid grid-cols-2 gap-2.5"><Btn kind="secondary" size="lg" onClick={stop}>{pick({ en: 'Turn off', hi: 'बंद करें', hg: 'Band karo' })}</Btn><Btn size="lg" onClick={onClose}>{pick({ en: 'Keep on', hi: 'चालू रखें', hg: 'Chalne do' })}</Btn></div>
+        : <div className="grid grid-cols-2 gap-2.5"><Btn kind="secondary" size="lg" onClick={onClose}>{pick({ en: 'Not now', hi: 'अभी नहीं', hg: 'Abhi nahi' })}</Btn><Btn size="lg" onClick={yes}>{pick({ en: 'Yes, allow', hi: 'हाँ, चालू करें', hg: 'Haan, chalu karo' })}</Btn></div>}>
+      <div className="space-y-4">
+        {rows.map(([I, head, text]) => (
+          <div key={head.en} className="flex gap-3">
+            <span className="w-9 h-9 rounded-xl grid place-items-center bg-line2 text-shyam shrink-0"><I size={17} /></span>
+            <div><div className="text-[14.5px] font-semibold">{pick(head)}</div><p className="text-[13px] text-ink2 mt-0.5 leading-relaxed">{pick(text)}</p></div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 rounded-2xl bg-line2 p-3.5 text-[13px] text-ink2 leading-relaxed">
+        <b>{pick({ en: 'To stop it: ', hi: 'बंद कैसे करें: ', hg: 'Band kaise karein: ' })}</b>{pick({ en: 'come back here any time (Profile → Reminders → Screen time by itself) and press Turn off, or switch off Usage access in the phone’s settings. The rest of the app works the same without it.', hi: 'कभी भी यहीं आकर (प्रोफ़ाइल → रिमाइंडर → स्क्रीन टाइम अपने आप) “बंद करें” दबाएँ, या फ़ोन की सेटिंग में Usage access बंद कर दें। इसके बिना भी बाकी ऐप वैसे ही चलेगा।', hg: 'kabhi bhi yahin aakar (Profile → Reminders → Screen time apne aap) “Band karo” dabao, ya phone ki settings mein Usage access band kar do. Iske bina bhi baaki app waise hi chalegi.' })}
+      </div>
+      {on
+        ? <button onClick={phone} className="mt-3 text-[13px] font-medium text-shyam">{pick({ en: 'Open the phone’s Usage access page', hi: 'फ़ोन का Usage access पेज खोलें', hg: 'Phone ka Usage access page kholo' })}</button>
+        : !info?.usage && <p className="mt-3 text-[12.5px] text-mut">{pick({ en: 'After Yes, the phone’s settings open: allow “Bhakti Khata” there. If the switch is grey: App info → ⋮ → Allow restricted settings.', hi: '“हाँ” के बाद फ़ोन की सेटिंग खुलेगी: वहाँ “Bhakti Khata” चालू करें। स्विच न दबे तो: App info → ⋮ → Allow restricted settings।', hg: '“Haan” ke baad phone ki settings khulegi: wahan “Bhakti Khata” on karo. Switch na dabe toh: App info → ⋮ → Allow restricted settings.' })}</p>}
+    </Sheet>
+  )
 }
