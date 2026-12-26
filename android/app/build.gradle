@@ -18,7 +18,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((project.findProperty('code') ?: '1') as Integer)
-        versionName "3.1.2"
+        versionName file('../version.txt').text.trim() // not here: GitHub's cache is thrown away whenever a .gradle file changes
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -36,12 +36,60 @@ android {
             }
         }
     }
-    testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2' } } }
+    testOptions { unitTests { includeAndroidResources = true } }
     buildTypes {
         release {
             if (System.getenv('BK_KEYSTORE')) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+// The Android 14 that the tests run on (150 MB). Left to itself, Robolectric downloads it on every GitHub build,
+// and one "429 Too Many Requests" fails the build. So: keep it with Gradle's caches, and wait and try again.
+def testAndroid = 'android-all-instrumented-14-robolectric-10818077-i7.jar'
+def testAndroidDir = new File(gradle.gradleUserHomeDir, 'caches/bhakti-khata-tests')
+def testAndroidPath = 'org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/' + testAndroid
+def testAndroidFrom = (findProperty('testAndroidFrom') ?: 'https://repo.maven.apache.org/maven2,https://maven-central.storage-download.googleapis.com/maven2').split(',')
+def testAndroidWaits = (findProperty('testAndroidWaits') ?: '0,10,30,60,120').split(',')*.toInteger()
+def fetchTestAndroid = tasks.register('fetchTestAndroid') {
+    def jar = new File(testAndroidDir, testAndroid)
+    onlyIf { !jar.exists() }
+    doLast {
+        def sha256 = '3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701'
+        def part = new File(testAndroidDir, testAndroid + '.part')
+        testAndroidDir.mkdirs()
+        def why = []
+        for (wait in testAndroidWaits) {
+            sleep(wait * 1000L)
+            for (base in testAndroidFrom) {
+                try {
+                    def c = new URI(base + '/' + testAndroidPath).toURL().openConnection()
+                    c.connectTimeout = 20000; c.readTimeout = 60000
+                    if (c.responseCode != 200) throw new IOException('HTTP ' + c.responseCode)
+                    def md = java.security.MessageDigest.getInstance('SHA-256')
+                    c.inputStream.withStream { i -> part.withOutputStream { o -> new java.security.DigestInputStream(i, md).transferTo(o) } }
+                    if (md.digest().encodeHex().toString() != sha256) throw new IOException('the file is not the expected one')
+                    if (!part.renameTo(jar)) throw new IOException('could not keep the file')
+                    return
+                } catch (IOException e) { part.delete(); why << new URI(base).host + ': ' + e.message; println 'Test library, ' + why.last() }
+            }
+        }
+        if (System.getenv('GITHUB_ACTIONS')) println '::error::Not a mistake in the app: the test library could not be downloaded (' + why.unique().join('; ') + '). Wait a few minutes, then press Re-run failed jobs.'
+        throw new GradleException('The test library could not be downloaded: ' + why.unique().join('; '))
+    }
+}
+tasks.withType(Test).configureEach {
+    dependsOn fetchTestAndroid
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', testAndroidDir.path
+    // on GitHub, write the reason of a failed test on the run's own page
+    if (System.getenv('GITHUB_ACTIONS')) afterTest { test, result ->
+        if (result.resultType == TestResult.ResultType.FAILURE) {
+            def why = []
+            for (def e = result.exception; e != null && why.size() < 4; e = e.cause) why << (e.toString() + ' ' + (e.stackTrace.find { it.className.contains('bhakti') } ?: '')).take(400)
+            println '::error::' + (test.name + ': ' + why.join(' <- ')).replace('%', '%25').replace('\r', '').replace('\n', '%0A')
         }
     }
 }
