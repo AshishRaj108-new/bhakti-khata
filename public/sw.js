@@ -1,5 +1,5 @@
 /* Bhakti Khata service worker: offline app shell + block reminders (FCM web push). */
-const CACHE = 'bk-v2'
+const CACHE = 'bk-v3'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './logo.svg']
 
 self.addEventListener('install', e => {
@@ -39,7 +39,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
     icon: './icon-192.png',
-    badge: './icon-192.png',
+    badge: './badge-96.png',
     tag: d.tag || 'bk',
     renotify: true,
     data: d,
@@ -56,9 +56,20 @@ async function openStop(id) {
   await self.clients.openWindow(new URL('./?stop=' + encodeURIComponent(id), self.registration.scope).href)
 }
 
+// swiped away while the timer still runs: show it again, quietly (the app closes it when the timer stops)
+self.addEventListener('notificationclose', e => {
+  const d = e.notification.data || {}
+  if (!d.timer || !d.sticky) return
+  e.waitUntil(new Promise(r => setTimeout(r, 1200)).then(() => self.registration.showNotification(d.title || 'Timer running', {
+    body: d.body || '', icon: d.icon || './icon-192.png', badge: d.badge || './badge-96.png', tag: e.notification.tag,
+    requireInteraction: true, silent: true, timestamp: d.start, data: d, actions: [{ action: 'stop', title: 'Stop' }],
+  })))
+})
+
 self.addEventListener('notificationclick', e => {
   const d = e.notification.data || {}
-  if (d.timer) { e.notification.close(); e.waitUntil(openStop(d.timer)); return }
+  // the timer's notification stays until the timer is stopped in the app
+  if (d.timer) { e.waitUntil(openStop(d.timer)); return }
   e.notification.close()
   if (e.action === 'snooze' && d.snooze) {
     e.waitUntil(fetch(d.snooze, { mode: 'no-cors' }).catch(() => {}))

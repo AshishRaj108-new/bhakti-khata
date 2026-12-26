@@ -66,6 +66,20 @@ export const JAPA_QUALITY = [
   { id: 'distract', label: 'Often distracted', bad: true },
 ]
 
+/**
+ * Pace of japa: minutes for one round of 108 names. About 6 to 6½ minutes is a steady, attentive
+ * pace; much faster usually means the words are rushed, much slower that the mind or body drifted off.
+ */
+export function japaPace(minPerRound) {
+  const m = Number(minPerRound)
+  if (!m || !isFinite(m)) return null
+  if (m < 4.5) return { key: 'rushed', tone: 'bad', label: { en: 'Too fast', hi: 'बहुत तेज़', hg: 'Bahut tez' }, tip: { en: 'The names may be getting rushed. Slow down and hear each word.', hi: 'नाम जल्दबाज़ी में निकल रहे होंगे। धीरे जपें और हर शब्द सुनें।', hg: 'Naam jaldi-jaldi nikal rahe honge. Dheere japo, har shabd suno.' } }
+  if (m < 5.75) return { key: 'quick', tone: 'warn', label: { en: 'A little fast', hi: 'थोड़ा तेज़', hg: 'Thoda tez' }, tip: { en: 'Close to a good pace. A little slower, with clear pronunciation.', hi: 'अच्छी गति के पास। थोड़ा धीमे, साफ़ उच्चारण के साथ।', hg: 'Achhi gati ke paas. Thoda dheere, saaf uchchaaran ke saath.' } }
+  if (m <= 7) return { key: 'steady', tone: 'good', label: { en: 'Steady pace', hi: 'अच्छी गति', hg: 'Achhi gati' }, tip: { en: 'A steady, attentive pace (about 6 to 6½ minutes a round).', hi: 'स्थिर और ध्यानपूर्ण गति (एक माला लगभग 6–6½ मिनट)।', hg: 'Sthir aur dhyaan wali gati (ek mala lagbhag 6–6½ minute).' } }
+  if (m <= 8.5) return { key: 'slow', tone: 'warn', label: { en: 'A little slow', hi: 'थोड़ा धीमा', hg: 'Thoda dheema' }, tip: { en: 'Did the mind wander, or were there pauses? Sit up straight and keep hearing.', hi: 'क्या मन भटका या बीच में रुकावट आई? सीधे बैठें और सुनते रहें।', hg: 'Kya mann bhatka ya beech mein ruke? Seedhe baitho aur sunte raho.' } }
+  return { key: 'drowsy', tone: 'bad', label: { en: 'Very slow', hi: 'बहुत धीमा', hg: 'Bahut dheema' }, tip: { en: 'Much slower than usual: perhaps sleepy or distracted. Chant standing or walking when drowsy.', hi: 'सामान्य से बहुत धीमा: शायद नींद या ध्यान भटका। नींद आए तो खड़े होकर या चलते हुए जपें।', hg: 'Normal se bahut dheema: shayad neend ya dhyaan bhatka. Neend aaye toh khade hokar ya chalte hue japo.' } }
+}
+
 export function japaStars(doneMin) {
   if (doneMin == null) return 0
   if (doneMin <= 7 * 60) return 5

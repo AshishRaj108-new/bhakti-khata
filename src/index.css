@@ -42,6 +42,15 @@
 .no-scrollbar { scrollbar-width: none; }
 .verse { font-style: italic; white-space: pre-line; letter-spacing: 0; }
 @media print { .noprint { display: none !important; } body { background: white; } }
+/* report statement: only the statement is printed (Save as PDF) */
+.bk-print-only { display: none; }
+@media print {
+  html.bk-printing body { position: static !important; top: 0 !important; overflow: visible !important; }
+  html.bk-printing body > *:not(#bk-print) { display: none !important; }
+  html.bk-printing #bk-print { display: block !important; }
+  html.bk-printing #bk-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 12mm; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ───────── Dark mode: night-blue surfaces, same Kṛṣṇa palette ───────── */

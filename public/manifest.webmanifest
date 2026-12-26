@@ -60,5 +60,59 @@
       "type": "image/png",
       "form_factor": "narrow"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Start time-lost timer",
+      "short_name": "Time lost",
+      "description": "Something pulled me away",
+      "url": "./?quick=lost",
+      "icons": [
+        {
+          "src": "shortcut-lost.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Start Japa",
+      "short_name": "Japa",
+      "description": "Start the japa timer",
+      "url": "./?quick=japa",
+      "icons": [
+        {
+          "src": "shortcut-japa.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Doing now",
+      "short_name": "Doing now",
+      "description": "Pick what you are doing",
+      "url": "./?quick=now",
+      "icons": [
+        {
+          "src": "shortcut-now.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Send a report",
+      "short_name": "Report",
+      "description": "Today, week or 15 days",
+      "url": "./#/settings/reports",
+      "icons": [
+        {
+          "src": "shortcut-report.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

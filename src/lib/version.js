@@ -1,10 +1,12 @@
 /** Bump this with every release that people should hear about; the "What's new" sheet shows once. */
-export const APP_VERSION = '2.4.0'
+export const APP_VERSION = '2.5.0'
 
 export const CHANGES = [
-  { en: 'A guided tour in English, हिंदी or Hinglish, plus a walk-through of the Today screen', hi: 'English, हिंदी या Hinglish में गाइड, और Today स्क्रीन की सैर', hg: 'English, हिंदी ya Hinglish mein guide, aur Today screen ki sair' },
-  { en: 'The whole app in your language: change it any time in Profile', hi: 'पूरा ऐप आपकी भाषा में: प्रोफ़ाइल में कभी भी बदलें', hg: 'Poora app aapki bhasha mein: Profile mein kabhi bhi badlo' },
-  { en: 'Dark mode for night-time japa and logging', hi: 'रात के जप और हिसाब के लिए डार्क मोड', hg: 'Raat ke japa aur logging ke liye dark mode' },
-  { en: 'See at a glance that everything is saved, even offline', hi: 'एक नज़र में देखें कि सब सेव है, ऑफ़लाइन भी', hg: 'Ek nazar mein dekho ki sab saved hai, offline bhi' },
-  { en: 'Restore a backup, delete your account, send feedback and share the app', hi: 'बैकअप वापस लाएँ, अकाउंट मिटाएँ, सुझाव भेजें और ऐप शेयर करें', hg: 'Backup restore, account delete, feedback aur app share' },
+  { en: 'Japa check: after a japa timer, say how many rounds, and see your minutes per round (about 6 to 6½ is steady)', hi: 'जप जाँच: जप टाइमर के बाद माला गिनें और एक माला के मिनट देखें (6–6½ अच्छी गति)', hg: 'Japa check: japa timer ke baad mala bataao, aur ek mala ke minute dekho (6–6½ achhi gati)' },
+  { en: 'Reports like a bank statement: today, a week, 15 days, this month or any dates, as a picture, PDF or text', hi: 'बैंक स्टेटमेंट जैसी रिपोर्ट: आज, हफ़्ता, 15 दिन, महीना या कोई भी तारीख़; तस्वीर, PDF या टेक्स्ट', hg: 'Bank statement jaisi report: aaj, hafta, 15 din, mahina ya koi bhi date; photo, PDF ya text' },
+  { en: 'A cleaner Profile: every setting on its own page, and Delete account kept apart in a Danger zone', hi: 'साफ़ प्रोफ़ाइल: हर सेटिंग का अपना पेज, और अकाउंट मिटाना अलग “सावधान” हिस्से में', hg: 'Saaf Profile: har setting ka apna page, aur Delete account alag Danger zone mein' },
+  { en: 'To-do suggestions from your last two weeks', hi: 'पिछले दो हफ़्तों से टू-डू सुझाव', hg: 'Pichhle do hafton se to-do suggestions' },
+  { en: 'Timers stay in the notification bar with their tag’s icon until you stop them', hi: 'टाइमर अपने टैग के आइकन के साथ नोटिफ़िकेशन बार में रुकने तक रहते हैं', hg: 'Timer apne tag ke icon ke saath notification bar mein band karne tak rehte hain' },
+  { en: 'Share a card with a verse of Śrīla Prabhupāda; long-press the app icon for quick timers', hi: 'श्रील प्रभुपाद के श्लोक वाला कार्ड शेयर करें; जल्दी टाइमर के लिए ऐप आइकन दबाकर रखें', hg: 'Śrīla Prabhupāda ke shlok wala card share karo; jaldi timer ke liye app icon daba ke rakho' },
+  { en: 'Your day: the dial stays in view while you scroll, and the page behind no longer moves', hi: 'आपका दिन: स्क्रॉल करते समय चक्र दिखता रहता है, और पीछे का पेज नहीं हिलता', hg: 'Your day: scroll karte waqt chakra dikhta rehta hai, aur peeche ka page nahi hilta' },
 ]

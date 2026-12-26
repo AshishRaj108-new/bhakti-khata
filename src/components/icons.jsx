@@ -6,6 +6,8 @@ import {
 
 const MAP = { CircleDot, Headphones, BookOpen, HandHeart, Music, Landmark, GraduationCap, Briefcase, House, Bus, Utensils, ShowerHead, Dumbbell, Moon, Sofa, Smartphone, MessagesSquare, Tv, Hourglass, Users, History, Wallet, Flame, BedDouble, UtensilsCrossed, PenLine, Tag }
 
+export const ICONS = MAP
+
 export function Ico({ name, size = 16, className, strokeWidth = 1.75 }) {
   const C = MAP[name] || Tag
   return <C size={size} className={className} strokeWidth={strokeWidth} aria-hidden="true" />

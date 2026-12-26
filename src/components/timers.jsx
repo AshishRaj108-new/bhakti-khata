@@ -25,10 +25,14 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   const [stopping, setStopping] = useState(null)
   const { map } = useMemo(() => activitiesFor(profile), [profile])
   const idsKey = all.map(t => t.id).join(',')
-  // notification panel: one entry per running timer
-  useEffect(() => { syncTimerNotes(all, t => map[t.act]?.label || 'Activity').catch(() => {}) }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  // tapping that notification opens the stop screen
   const timersRef = useRef(all); timersRef.current = all
+  // notification panel: one entry per running timer
+  useEffect(() => {
+    const f = () => syncTimerNotes(timersRef.current || [], t => map[t.act], { enabled: profile?.timerNotes !== false }).catch(() => {})
+    f(); const v = () => document.visibilityState === 'visible' && f()
+    document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v)
+  }, [idsKey, profile?.timerNotes]) // eslint-disable-line react-hooks/exhaustive-deps
+  // tapping that notification opens the stop screen
   useEffect(() => {
     const open = id => { const t = (timersRef.current || []).find(x => x.id === id); if (t) setStopping(t) }
     const q = new URLSearchParams(location.search)

@@ -151,11 +151,18 @@ export function FeedbackSheet({ open, onClose, st }) {
 }
 
 /* ───────── Share the app ───────── */
-export async function shareApp(t) {
-  const data = { title: 'Bhakti Khata', text: t('share.text'), url: SITE }
-  try { if (navigator.share) { await navigator.share(data); return } } catch (e) { if (e?.name === 'AbortError') return }
-  try { await navigator.clipboard.writeText(`${data.text}\n${SITE}`); toast(t('share.copied')) } catch {}
-  window.open(`https://wa.me/?text=${encodeURIComponent(`${data.text}\n${SITE}`)}`, '_blank', 'noopener')
+export async function shareApp(t, name) {
+  const text = `${t('share.text')}\n${SITE}`
+  // a card with a verse of Śrīla Prabhupāda, the logo and the link; text-only where pictures cannot be shared
+  try {
+    const { shareCardBlob, shareImage } = await import('../lib/cards.js')
+    const { blob } = await shareCardBlob({ name })
+    const file = new File([blob], 'bhakti-khata.png', { type: 'image/png' })
+    if (navigator.canShare?.({ files: [file] })) { await shareImage(blob, 'bhakti-khata.png', text); return }
+  } catch (e) { if (e?.name === 'AbortError') return }
+  try { if (navigator.share) { await navigator.share({ title: 'Bhakti Khata', text: t('share.text'), url: SITE }); return } } catch (e) { if (e?.name === 'AbortError') return }
+  try { await navigator.clipboard.writeText(text); toast(t('share.copied')) } catch {}
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
 }
 export function ShareButtons() {
   const t = useT()

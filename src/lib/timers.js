@@ -35,6 +35,9 @@ export async function stopTimer(st, saveProfile, profile, id, { endMs = Date.now
   }
   await st.saveDay(t.date, day)
   await saveProfile({ timers })
+  // japa: ask how many rounds were chanted, to show the pace of each round
+  if (t.kind !== 'lost' && t.act === 'japa' && saved >= 3 && typeof dispatchEvent === 'function')
+    dispatchEvent(new CustomEvent('bk-japa-done', { detail: { date: t.date, min: saved, start: t.start, end: Math.max(endMs, t.start + 60000) } }))
   return saved
 }
 

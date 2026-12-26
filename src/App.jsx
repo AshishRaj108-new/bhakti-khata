@@ -14,6 +14,7 @@ import { Login, Onboarding } from './pages/Auth.jsx'
 import { Landing, isInstalled } from './pages/Landing.jsx'
 import { Guide, Spotlight, HelpSheet } from './components/guide.jsx'
 import { SyncPill, WhatsNewSheet } from './components/account.jsx'
+import { JapaCheck } from './components/japacheck.jsx'
 import { LangContext, initialLang, rememberLang, translate } from './lib/i18n.js'
 import { initialTheme, applyTheme, watchSystemTheme } from './lib/theme.js'
 import { watchErrors } from './lib/errors.js'
@@ -37,6 +38,7 @@ function readIntent() {
   if (q.has('gaya')) it.gaya = true
   if (q.has('diary')) it.diary = true
   if (q.has('date')) it.date = q.get('date')
+  if (q.has('quick')) it.quick = q.get('quick')
   return Object.keys(it).length ? it : null
 }
 const TABS = [['today', NotebookPen, 'nav.today'], ['analysis', ChartColumn, 'nav.analysis'], ['history', CalendarDays, 'nav.calendar'], ['settings', SettingsIcon, 'nav.profile']]
@@ -148,6 +150,21 @@ export default function App() {
     if (!sameList(eff, profile.ekadashi)) saveProfile({ ekadashi: eff }).catch(() => {})
   }, [cal, profile?.ekAuto, profile?.ekadashiManual, profile?.onboarded]) // eslint-disable-line
 
+  // home-screen shortcuts (long-press the app icon): start a timer straight away
+  const quickDone = useRef(false)
+  useEffect(() => {
+    if (!intent?.quick || !st || !profile?.onboarded || quickDone.current) return
+    quickDone.current = true
+    const q = intent.quick
+    import('./lib/timers.js').then(async T => {
+      try {
+        if (q === 'lost') { if (!T.lostTimer(profile)) { await T.startTimer(saveProfile, profile, { kind: 'lost' }); toast('Time-lost timer started') } }
+        else if (q === 'japa') { const r = await T.switchNow(st, saveProfile, profile, 'japa'); if (!r.busy) toast(r.kept ? 'Japa is already running' : 'Japa started') }
+        else if (q === 'now') setTimeout(() => document.querySelector('[data-tour=now]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 600)
+      } catch (e) { toast(`Could not start: ${e?.message || e}`) }
+      setIntent(x => (x ? { ...x, quick: undefined } : x))
+    })
+  }, [intent?.quick, st, profile?.onboarded]) // eslint-disable-line react-hooks/exhaustive-deps
   const clearIntent = useCallback(() => setIntent(null), [])
   const go = r => (location.hash = '#/' + (r === 'today' ? '' : r))
   const openDay = d => { setDate(d); go('today') }
@@ -165,7 +182,7 @@ export default function App() {
   if (base === 'analysis') page = <Analysis st={st} profile={profile} onOpenDay={openDay} cal={cal} />
   else if (base === 'history') page = <History st={st} profile={profile} onOpenDay={openDay} cal={cal} />
   else if (base === 'settings') page = <Settings st={st} user={user} profile={profile} saveProfile={saveProfile} photo={photo} setPhoto={setPhoto} avatar={avatar} setAvatar={setAvatar} goMentor={() => go('mentor')}
-    lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} onHelp={() => setHelp(true)} onGuide={() => setGuide(true)} onSpot={openSpot} onNews={() => setNews(true)} />
+    lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} onHelp={() => setHelp(true)} onGuide={() => setGuide(true)} onSpot={openSpot} onNews={() => setNews(true)} sub={sub} />
   else if (base === 'mentor') page = <Mentor st={st} user={user} menteeUid={sub} open={uid => go('mentor/' + uid)} back={() => go('mentor')} />
   else page = <Today st={st} profile={profile} saveProfile={saveProfile} photo={photo} avatar={avatar} date={date} setDate={setDate} intent={intent} clearIntent={clearIntent} go={go} cal={cal} reloadKey={reloadKey} />
   const active = base === 'mentor' ? 'settings' : (base || 'today')
@@ -199,6 +216,7 @@ export default function App() {
         <Spotlight open={spot} lang={lang} onClose={() => setSpot(false)} />
         <HelpSheet open={help} onClose={() => setHelp(false)} lang={lang} onGuide={() => { setHelp(false); setGuide(true) }} onSpot={openSpot} />
         <WhatsNewSheet open={news && !guide} onClose={closeNews} />
+        <JapaCheck st={st} profile={profile} onSaved={() => setReloadKey(k => k + 1)} />
       </div>
     </MotionConfig>
     </LangContext.Provider>

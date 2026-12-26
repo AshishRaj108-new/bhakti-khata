@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil, Play, Moon, Smartphone } from 'lucide-react'
-import { KINDS, TRIG, verseOfDay, japaStars, activitiesFor } from '../lib/catalog.js'
+import { japaPace, KINDS, TRIG, verseOfDay, japaStars, activitiesFor } from '../lib/catalog.js'
 import { blocksFor, currentBlock, logicalNow, addDays, fmtDateLong, fmtDate, fmtDur, fmt12, toMin, daysBetween } from '../lib/time.js'
 import { fmtLocalTime } from '../lib/vcal.js'
 import { dayName } from '../lib/analysis.js'
@@ -14,10 +14,11 @@ import { TodoCard } from '../components/todos.jsx'
 import { dayBlocks, removeEntry, trimTyped } from '../lib/ledger.js'
 import { runningTimers, nowTimer } from '../lib/timers.js'
 import { DayDial, DayDialZoom, MalaRing, skyFor } from '../components/daydial.jsx'
+import { ReportSheet } from '../components/report.jsx'
 import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
-import { useT } from '../lib/i18n.js'
+import { useT, useLang } from '../lib/i18n.js'
 
 const sum = a => a.reduce((x, y) => x + (y || 0), 0)
 
@@ -26,6 +27,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   const [day, setDay] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dialOpen, setDialOpen] = useState(false)
+  const [repOpen, setRepOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
   const bl = useMemo(() => dayBlocks(day, profile), [day, profile])
   const ln = logicalNow(profile)
@@ -99,7 +101,10 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   const actMap = activitiesFor(profile).map
   const quotes = profile.quotes || []
   const myQuote = quotes.length && (date.replaceAll('-', '') * 1) % 3 === 0 ? quotes[(date.replaceAll('-', '') * 1) % quotes.length] : null
+  const lang = useLang()
   const j = day?.japa
+  const jSess = (j?.sessions || []).filter(x => x.rounds > 0)
+  const jPace = jSess.length ? (() => { const per = jSess.reduce((a, x) => a + x.min, 0) / jSess.reduce((a, x) => a + x.rounds, 0); const p = japaPace(per); return p && { per, p } })() : null
   const done = blocks.filter(b => b.x).length
   const lectures = day?.lectures || []
 
@@ -227,7 +232,8 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           {dialOpen && <div className="h-[176px]" />}
           <div className="text-[11px] text-mut text-center mt-2">{t('today.tapOpen')}</div>
         </Card>
-        <DayDialZoom open={dialOpen} onClose={() => setDialOpen(false)} day={day} profile={profile} isToday={isToday} nowMin={ln.mins} onFill={() => setSheet({ type: 'aifill' })} />
+        <DayDialZoom open={dialOpen} onClose={() => setDialOpen(false)} day={day} profile={profile} isToday={isToday} nowMin={ln.mins} onFill={() => setSheet({ type: 'aifill' })} onReport={() => { setDialOpen(false); setRepOpen(true) }} />
+        <ReportSheet open={repOpen} onClose={() => setRepOpen(false)} st={st} profile={profile} initial={isToday ? 'today' : 'custom'} date={isToday ? null : date} />
 
         <SectionTitle sub={day?.wakeAt ? t('today.fromWake', { t: fmt12(day.wakeAt) }) : t('today.fromUsual', { t: fmt12(profile.wake || '04:00') })} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />{t('today.aiFill')}</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />{t('today.timer')}</Btn></div>}>{t('today.blocks')} <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card data-tour="blocks" className="divide-y divide-line overflow-hidden">
@@ -260,6 +266,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{j?.rounds ? `${j.rounds} of ${target} rounds` : 'Not logged yet'}</div>
             <div className="text-[13px] text-mut mt-0.5 flex items-center gap-2">{j?.doneAt ? <>Finished {fmt12(j.doneAt)} <Stars n={japaStars(toMin(j.doneAt))} /></> : 'Tap to log rounds and finish time'}</div>
+            {jPace && <div className={cx('mt-1.5 inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[12px] font-medium', jPace.p.tone === 'good' ? 'bg-good-soft text-good' : jPace.p.tone === 'warn' ? 'bg-gold-soft text-[#8a6412]' : 'bg-bad-soft text-bad')}><span className="num">{jPace.per.toFixed(1)} min/round</span> · {jPace.p.label[lang] || jPace.p.label.en}</div>}
           </div>
           <ChevronRight size={16} className="text-faint" />
         </Card>

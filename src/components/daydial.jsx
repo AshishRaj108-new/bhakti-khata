@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useScrollLock, useBackClose } from './ui.jsx'
 import { motion, AnimatePresence } from 'motion/react'
-import { X, Sparkles, Clock } from 'lucide-react'
+import { X, Sparkles, Clock, Share2 } from 'lucide-react'
 import { fmtMin } from '../lib/time.js'
 import { KINDS, activitiesFor } from '../lib/catalog.js'
 import { dayBlocks } from '../lib/ledger.js'
@@ -126,10 +127,16 @@ export function DayDial({ day, profile, isToday, nowMin, size = 210 }) {
 }
 
 /* ───────── Zoomed dial: opens from the small one, spins in, every slice can be tapped ───────── */
-export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFill }) {
+export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFill, onReport }) {
   const { segs, wake, bed } = useMemo(() => daySegments(day, profile), [day, profile])
   const [sel, setSel] = useState(null)
-  const size = 300, c = size / 2, r1 = size / 2 - 22, r0 = r1 - 40
+  useScrollLock(open)
+  useBackClose(open, onClose)
+  useEffect(() => { if (!open) setSel(null) }, [open])
+  // the dial stays in view while the list scrolls; on short screens it is drawn a little smaller
+  const [size, setSize] = useState(300)
+  useEffect(() => { const f = () => setSize(innerHeight < 700 ? 230 : innerHeight < 800 ? 260 : 300); f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
+  const c = size / 2, r1 = size / 2 - 22, r0 = r1 - (size < 280 ? 32 : 40)
   // merge touching slices of the same activity for the list
   const list = useMemo(() => {
     const out = []
@@ -150,11 +157,15 @@ export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFi
       {open && (
         <motion.div role="dialog" aria-modal="true" aria-label="Your day" className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-[#0b1030]/60" onClick={onClose} />
-          <motion.div layoutId="day-dial" className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl"
+          <motion.div layoutId="day-dial" className="relative w-full max-w-lg h-[92dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl"
             transition={{ type: 'spring', stiffness: 260, damping: 30 }}>
-            <div className="sticky top-0 z-10 flex items-center justify-between px-5 pt-4 pb-2 bg-white">
-              <div><div className="text-[17px] font-semibold">Your day</div><div className="text-[12px] text-mut">Tap a slice to see it</div></div>
+            <div className="shrink-0 touch-none">
+            <div className="flex items-center justify-between px-5 pt-4 pb-2 bg-white">
+               <div><div className="text-[17px] font-semibold">Your day</div><div className="text-[12px] text-mut">Tap a slice to see it</div></div>
+              <div className="flex items-center gap-1.5">
+              {onReport && <button onClick={onReport} className="h-9 px-3 rounded-full bg-line2 hover:bg-line text-[13px] font-medium inline-flex items-center gap-1.5"><Share2 size={14} />Report</button>}
               <button aria-label="Close" onClick={onClose} className="w-9 h-9 grid place-items-center rounded-full bg-line2 hover:bg-line"><X size={17} /></button>
+              </div>
             </div>
             <div className="flex justify-center py-2">
               <motion.svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} initial={{ rotate: -140, scale: 0.6, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }}
@@ -196,7 +207,8 @@ export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFi
                 {onFill && <button onClick={() => { onClose(); onFill() }} className="h-8 px-3 rounded-lg bg-white text-[12px] font-medium inline-flex items-center gap-1.5 shadow-sm"><Sparkles size={13} />AI fill</button>}
               </motion.div>
             )}
-            <ul className="px-5 pb-6 space-y-1.5">
+            </div>
+            <ul className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-1 space-y-1.5 border-t border-line">
               {list.map((s, i) => (
                 <motion.li key={i} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.45 + Math.min(i, 20) * 0.04 }}>
                   <button onClick={() => setSel(x => (x === i ? null : i))} className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${sel === i ? 'bg-line2' : 'hover:bg-line2/60'}`}>

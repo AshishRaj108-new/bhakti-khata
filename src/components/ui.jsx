@@ -88,13 +88,55 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 9999 }) {
   )
 }
 
+/* While a popup is open the page behind must not move, even when you drag on the popup's
+   header or picture. overflow:hidden alone is ignored by phone browsers, so the body is pinned
+   in place (and put back where it was). Counted, so a popup opened from a popup works. */
+let locks = 0, lockY = 0
+export function lockScroll() {
+  if (locks++ === 0) {
+    lockY = window.scrollY
+    const b = document.body.style
+    Object.assign(b, { position: 'fixed', top: `-${lockY}px`, left: '0', right: '0', width: '100%', overflow: 'hidden' })
+    document.documentElement.style.overscrollBehavior = 'none'
+  }
+  let done = false
+  return () => {
+    if (done) return; done = true
+    if (--locks === 0) {
+      const b = document.body.style
+      Object.assign(b, { position: '', top: '', left: '', right: '', width: '', overflow: '' })
+      document.documentElement.style.overscrollBehavior = ''
+      window.scrollTo(0, lockY)
+    }
+  }
+}
+export function useScrollLock(open) { useEffect(() => (open ? lockScroll() : undefined), [open]) }
+
+/* Android back button / back gesture closes the popup instead of leaving the page */
+export function useBackClose(open, onClose) {
+  const ref = useRef(onClose); ref.current = onClose
+  useEffect(() => {
+    if (!open) return
+    const tag = 'bk-pop-' + Math.random().toString(36).slice(2)
+    history.pushState({ bkPop: tag }, '')
+    let popped = false
+    // closing an inner popup steps back onto this popup's own entry: that is not a back for us
+    const f = e => { if (e.state?.bkPop === tag) return; popped = true; ref.current?.() }
+    addEventListener('popstate', f)
+    // step back off our entry only if nothing new was opened on top of it in the meantime
+    // (closing one popup to open another must not close the new one)
+    return () => { removeEventListener('popstate', f); if (!popped) setTimeout(() => { if (history.state?.bkPop === tag) history.back() }, 0) }
+  }, [open])
+}
+
 export function Sheet({ open, onClose, title, subtitle, children, footer, right }) {
+  useScrollLock(open)
+  useBackClose(open, onClose)
   useEffect(() => {
     if (!open) return
     const k = e => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', k)
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = '' }
+    return () => document.removeEventListener('keydown', k)
   }, [open, onClose])
   return (
     <AnimatePresence>

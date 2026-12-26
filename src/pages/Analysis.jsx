@@ -8,19 +8,22 @@ import { generateReview } from '../lib/ai.js'
 import { Card, Btn, Chip, cx, toast, SectionTitle, Empty, inputCls, Segmented, PageHeader, ease } from '../components/ui.jsx'
 import { Heatmap, HBars, BlockBars, KindBar, DailyColumns, LineChart, JapaCalendar, Delta, Stat, StatGrid } from '../components/charts.jsx'
 import { useT } from '../lib/i18n.js'
+import { ReportSheet, ReportButton } from '../components/report.jsx'
 
 export default function Analysis({ st, profile, uid, readOnly, onOpenDay, cal }) {
   const t = useT()
   const [all, setAll] = useState(null)
   const [insights, setInsights] = useState([])
   const [tab, setTab] = useState('ek')
+  const [rep, setRep] = useState(false)
   const today = logicalNow(profile).date
   const reloadInsights = () => st.listInsights(uid).then(setInsights).catch(() => {})
   useEffect(() => { let l = true; st.allDays(uid).then(d => l && setAll(d || {})).catch(e => { console.error(e); l && setAll({}) }); reloadInsights(); return () => { l = false } }, [st, uid]) // eslint-disable-line
 
   return (
     <div className="pb-28">
-      <PageHeader eyebrow={readOnly ? 'Mentor view' : t('page.insights')} title={readOnly ? (profile.name || 'Devotee') : t('nav.analysis')}>
+      {!readOnly && <ReportSheet open={rep} onClose={() => setRep(false)} st={st} profile={profile} initial={tab === 'month' ? 'month' : '15'} />}
+      <PageHeader eyebrow={readOnly ? 'Mentor view' : t('page.insights')} title={readOnly ? (profile.name || 'Devotee') : t('nav.analysis')} right={!readOnly && <ReportButton className="mt-2" onClick={() => setRep(true)} />}>
         <Segmented className="mt-4 w-full" value={tab} onChange={setTab} options={[['ek', 'Fortnight'], ['month', 'Month'], ['trend', 'All time']]} />
       </PageHeader>
       <div className="px-4">
