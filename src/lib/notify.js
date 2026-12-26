@@ -51,7 +51,7 @@ export async function testNotification(uid, snoozeKey) {
 /* Pictures for a timer's notification, drawn from the tag's own icon and colour:
    a white outline for the status bar (Android shows only its shape) and a coloured circle for the card. */
 const art = {}
-async function artFor(a) {
+export async function artFor(a) {
   const key = (a?.icon || 'Tag') + (a?.color || '')
   if (art[key]) return art[key]
   try {

@@ -46,6 +46,7 @@ export function TodoCard({ day, profile, saveProfile, onSave, date, st }) {
   const t = useT()
   const pick = usePick()
   const [sugg, setSugg] = useState([])
+  const [showSugg, setShowSugg] = useState(false)
   const [text, setText] = useState('')
   const routine = profile.routine || []
   // a day without its own list starts from the routine
@@ -61,7 +62,8 @@ export function TodoCard({ day, profile, saveProfile, onSave, date, st }) {
     setText('')
   }
   const key = todos.map(x => x.text).join('|')
-  useEffect(() => { let l = true; todoSuggestions(st, profile, date, todos).then(x => l && setSugg(x)).catch(() => {}); return () => { l = false } }, [date, key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const suggOn = profile.todoSuggest !== false
+  useEffect(() => { if (!suggOn) { setSugg([]); return } let l = true; todoSuggestions(st, profile, date, todos).then(x => l && setSugg(x)).catch(() => {}); return () => { l = false } }, [date, key, suggOn]) // eslint-disable-line react-hooks/exhaustive-deps
   const take = async s => { await write([...todos, { id: uid(), text: s.text, done: false, routine: false }]); setSugg(x => x.filter(y => y !== s)) }
   const WHY = { left: { en: 'Left yesterday', hi: 'कल बाकी रहा', hg: 'Kal baaki raha' }, often: { en: 'You add this often', hi: 'आप यह अक्सर लिखते हैं', hg: 'Aap ye aksar likhte ho' }, japa: { en: 'Rounds were short lately', hi: 'हाल में माला कम रहीं', hg: 'Haal mein mala kam rahi' }, hear: { en: 'Little hearing lately', hi: 'हाल में श्रवण कम', hg: 'Haal mein hearing kam' }, lost: { en: 'A lot of time lost lately', hi: 'हाल में बहुत समय गया', hg: 'Haal mein bahut time gaya' } }
   const toggle = id => write(todos.map(t => (t.id === id ? { ...t, done: !t.done } : t)))
@@ -111,19 +113,29 @@ export function TodoCard({ day, profile, saveProfile, onSave, date, st }) {
           </AnimatePresence>
         </ul>
         {sugg.length > 0 && (
-          <div className="px-4 pt-3 pb-1 border-t border-line">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-mut mb-2"><Lightbulb size={12} className="text-gold" />{pick({ en: 'Suggestions', hi: 'सुझाव', hg: 'Suggestions' })}</div>
-            <div className="flex flex-wrap gap-1.5">
-              <AnimatePresence initial={false}>
-                {sugg.map(s => (
-                  <motion.button key={s.text} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} onClick={() => take(s)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-line bg-card hover:border-shyam/40 hover:bg-line2 pl-2 pr-2.5 py-1.5 text-left">
-                    <Plus size={13} className="text-shyam shrink-0" />
-                    <span className="min-w-0"><span className="block text-[13px] font-medium leading-tight">{s.text}</span><span className="block text-[10.5px] text-mut leading-tight">{pick(WHY[s.why])}</span></span>
-                  </motion.button>
-                ))}
-              </AnimatePresence>
+          <div className="px-4 pt-2.5 pb-1 border-t border-line">
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => setShowSugg(v => !v)} aria-expanded={showSugg} className="flex-1 flex items-center gap-1.5 h-8 text-left text-[12.5px] font-medium text-ink2">
+                <Lightbulb size={14} className="text-gold" />{showSugg ? pick({ en: 'Hide suggestions', hi: 'सुझाव छिपाएँ', hg: 'Suggestions chhupao' }) : pick({ en: 'Show suggestions', hi: 'सुझाव देखें', hg: 'Suggestions dekho' })}
+                <span className="num text-[11px] rounded-md bg-gold-soft text-[#8a6412] px-1.5">{sugg.length}</span>
+              </button>
+              {showSugg && <button onClick={() => { saveProfile({ todoSuggest: false }); toast(pick({ en: 'Suggestions turned off. Turn them on again in Profile → Day & schedule.', hi: 'सुझाव बंद। प्रोफ़ाइल → दिन और समय में फिर चालू करें।', hg: 'Suggestions band. Profile → Din aur samay mein phir chalu karo.' })) }} className="text-[11.5px] font-medium text-mut hover:text-ink px-2 h-7 rounded-md hover:bg-line2">{pick({ en: 'Turn off', hi: 'बंद करें', hg: 'Band karo' })}</button>}
             </div>
+            <AnimatePresence initial={false}>
+              {showSugg && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                  <div className="flex flex-wrap gap-1.5 pt-1 pb-2">
+                    {sugg.map(s => (
+                      <motion.button key={s.text} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} onClick={() => take(s)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-line bg-card hover:border-shyam/40 hover:bg-line2 pl-2 pr-2.5 py-1.5 text-left">
+                        <Plus size={13} className="text-shyam shrink-0" />
+                        <span className="min-w-0"><span className="block text-[13px] font-medium leading-tight">{s.text}</span><span className="block text-[10.5px] text-mut leading-tight">{pick(WHY[s.why])}</span></span>
+                      </motion.button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
         <div className="flex gap-2 p-3 border-t border-line">

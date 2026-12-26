@@ -1,7 +1,11 @@
 /** Bump this with every release that people should hear about; the "What's new" sheet shows once. */
-export const APP_VERSION = '2.5.0'
+export const APP_VERSION = '2.5.1'
 
 export const CHANGES = [
+  { en: 'On Android, a running timer sits on the media card in the notification panel and cannot be swiped away until you stop it', hi: 'Android पर चलता टाइमर नोटिफ़िकेशन पैनल के मीडिया कार्ड पर रहता है और बंद करने तक स्वाइप से नहीं हटता', hg: 'Android par chalta timer notification panel ke media card par rehta hai, band karne tak swipe se nahi hatta' },
+  { en: 'Holy days of the Vaiṣṇava ācāryas in the calendar, and a note the day before', hi: 'कैलेंडर में वैष्णव आचार्यों के पावन दिन, और एक दिन पहले सूचना', hg: 'Calendar mein Vaiṣṇava ācāryon ke din, aur ek din pehle yaad dilana' },
+  { en: 'A tidier Today: time blocks first, the 24-hour glance right under them, the verse at the end, and quick jump buttons', hi: 'साफ़ Today: पहले टाइम ब्लॉक, उनके नीचे 24 घंटे का चक्र, श्लोक आख़िर में, और जल्दी पहुँचने के बटन', hg: 'Saaf Today: pehle time blocks, unke neeche 24 ghante ka chakra, verse aakhir mein, aur jump buttons' },
+  { en: 'To-do suggestions open only when you tap “Show suggestions”, and can be turned off', hi: 'टू-डू सुझाव “सुझाव देखें” दबाने पर ही खुलते हैं, और बंद भी हो सकते हैं', hg: 'To-do suggestions “Suggestions dekho” dabane par hi khulte hain, aur band bhi ho sakte hain' },
   { en: 'Japa check: after a japa timer, say how many rounds, and see your minutes per round (about 6 to 6½ is steady)', hi: 'जप जाँच: जप टाइमर के बाद माला गिनें और एक माला के मिनट देखें (6–6½ अच्छी गति)', hg: 'Japa check: japa timer ke baad mala bataao, aur ek mala ke minute dekho (6–6½ achhi gati)' },
   { en: 'Reports like a bank statement: today, a week, 15 days, this month or any dates, as a picture, PDF or text', hi: 'बैंक स्टेटमेंट जैसी रिपोर्ट: आज, हफ़्ता, 15 दिन, महीना या कोई भी तारीख़; तस्वीर, PDF या टेक्स्ट', hg: 'Bank statement jaisi report: aaj, hafta, 15 din, mahina ya koi bhi date; photo, PDF ya text' },
   { en: 'A cleaner Profile: every setting on its own page, and Delete account kept apart in a Danger zone', hi: 'साफ़ प्रोफ़ाइल: हर सेटिंग का अपना पेज, और अकाउंट मिटाना अलग “सावधान” हिस्से में', hg: 'Saaf Profile: har setting ka apna page, aur Delete account alag Danger zone mein' },

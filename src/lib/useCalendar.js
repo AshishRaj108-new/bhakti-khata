@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { computeEvents, describeDay, fmtLocalTime, DEFAULT_LOC, ekadashiDates, addDaysIso } from './vcal.js'
 
-const KEY = 'bk:vcal:v1'
+const KEY = 'bk:vcal:v2' // v2: Vaiṣṇava ācāryas' days added
 
 /** Computes (and caches) about 20 months of the Vaiṣṇava calendar for the user's location. */
 export function useCalendar(profile, today) {

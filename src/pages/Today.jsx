@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil, Play, Moon, Smartphone } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil, Play, Moon, Smartphone, Flower2, CalendarHeart } from 'lucide-react'
 import { japaPace, KINDS, TRIG, verseOfDay, japaStars, activitiesFor } from '../lib/catalog.js'
 import { blocksFor, currentBlock, logicalNow, addDays, fmtDateLong, fmtDate, fmtDur, fmt12, toMin, daysBetween } from '../lib/time.js'
-import { fmtLocalTime } from '../lib/vcal.js'
+import { fmtLocalTime, FEST_KIND } from '../lib/vcal.js'
 import { dayName } from '../lib/analysis.js'
 import { Card, Btn, cx, toast, Stars, SectionTitle, CountUp, ease, spring } from '../components/ui.jsx'
 import { BlockSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet } from '../components/sheets.jsx'
@@ -36,6 +36,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
   const target = Number(profile.roundsTarget) || 16
   const info = cal?.info(date)
   const events = cal?.events[date] || []
+  const tomorrowFests = (cal?.events[addDays(date, 1)] || []).filter(e => e.type === 'festival')
   const ek = events.find(e => e.type === 'ekadashi') || ((profile.ekadashi || []).includes(date) ? { name: 'Ekādaśī', type: 'ekadashi' } : null)
   const fests = events.filter(e => e.type === 'festival')
   const nextEk = (profile.ekadashi || []).find(d => d > date)
@@ -162,20 +163,6 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           <Metric label={t('today.lost')} color={KINDS.waste.color}><CountUp value={waste} format={v => fmtDur(v)} /></Metric>
         </Card>
 
-        {isToday && <NowCard st={st} profile={profile} saveProfile={saveProfile} onSaved={() => st.getDay(date).then(setDay)} />}
-        {isToday && (
-          <div className="mt-3" data-tour="lost"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
-        )}
-        {isToday && !loading && ((!day?.wakeAt && ln.mins < (toMin(profile.wake || '04:00') ?? 240) + 360) || (day?.wakeAt && !day?.bedAt && cur >= 3)) && (
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
-            {!day?.wakeAt
-              ? <Btn kind="gold" size="lg" className="w-full" onClick={wakeUp}><Sunrise size={17} />{t('today.imUp')}</Btn>
-              : <Btn kind="primary" size="lg" className="w-full" onClick={goodNight}><Moon size={17} />{t('today.goodNight', { t: fmt12(`${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`) })}</Btn>}
-          </motion.div>
-        )}
-
-        <TodoCard day={day} profile={profile} saveProfile={saveProfile} onSave={persist} date={date} st={st} />
-
         {/* Calendar events */}
         <AnimatePresence>
           {(ek || fests.length > 0) && (
@@ -193,7 +180,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
               )}
               {fests.map((f, i) => (
                 <div key={i} className={cx('flex items-start gap-3', (ek || i) && 'mt-3 pt-3 border-t border-[#ecd9a6]')}>
-                  <div className="w-10 h-10 rounded-xl bg-shyam text-white grid place-items-center shrink-0"><Sparkles size={18} /></div>
+                  <div className={cx('w-10 h-10 rounded-xl text-white grid place-items-center shrink-0', FEST_KIND(f.name) === 'acharya' ? 'bg-[#e07a3f]' : 'bg-shyam')}>{FEST_KIND(f.name) === 'acharya' ? <Flower2 size={18} /> : <Sparkles size={18} />}</div>
                   <div><div className="text-[14px] font-semibold">{f.name}</div>{f.fast && <div className="text-[12px] text-mut mt-0.5">{f.fast}</div>}</div>
                 </div>
               ))}
@@ -201,40 +188,39 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
             </Card>
           )}
         </AnimatePresence>
+        {isToday && tomorrowFests.length > 0 && (
+          <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-[#ecd9a6] bg-gold-soft/70 px-3.5 py-2.5">
+            <CalendarHeart size={17} className="text-gold shrink-0 mt-0.5" />
+            <div className="text-[13px] text-ink2"><b className="text-ink">Tomorrow:</b> {tomorrowFests.map(f => f.name).join(' · ')}{tomorrowFests[0].fast ? <span className="text-mut"> · {tomorrowFests[0].fast}</span> : null}</div>
+          </div>
+        )}
         {!ek && nextEk && isToday && (
           <button onClick={() => go('history')} className="mt-3 w-full text-left text-[13px] text-ink2 flex items-center gap-2 px-1">
             <MoonStar size={15} className="text-gold" />Next Ekādaśī {fmtDate(nextEk)}{cal?.events[nextEk]?.[0]?.name ? ` · ${cal.events[nextEk].find(e => e.type === 'ekadashi')?.name || ''}` : ''}<span className="text-mut">in {daysBetween(date, nextEk)} days</span>
           </button>
         )}
 
-        {/* Verse */}
-        <Card className="mt-3 p-5 relative overflow-hidden" delay={0.05}>
-          <div className="absolute -right-8 -bottom-10 w-28 opacity-[0.07] pointer-events-none"><Feather className="w-full h-auto" /></div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{t('today.verse')}</div>
-          {myQuote ? (
-            <>
-              <p className="text-[15px] leading-relaxed mt-2 text-ink">“{myQuote.text}”</p>
-              <div className="text-xs text-mut mt-2">{myQuote.source}</div>
-            </>
-          ) : (
-            <>
-              <p className="verse text-[14px] leading-relaxed mt-3 text-shyam">{v.text}</p>
-              <ScrollFill text={v.gist} className="text-[15px] leading-relaxed mt-3 text-ink" />
-              <a href={v.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-shyam2 mt-3 hover:underline">{v.ref} · Śrīla Prabhupāda’s translation and purport<ArrowUpRight size={14} /></a>
-            </>
-          )}
-        </Card>
+        {isToday && <NowCard st={st} profile={profile} saveProfile={saveProfile} onSaved={() => st.getDay(date).then(setDay)} />}
+        {isToday && (
+          <div className="mt-3" data-tour="lost"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
+        )}
+        {isToday && !loading && ((!day?.wakeAt && ln.mins < (toMin(profile.wake || '04:00') ?? 240) + 360) || (day?.wakeAt && !day?.bedAt && cur >= 3)) && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
+            {!day?.wakeAt
+              ? <Btn kind="gold" size="lg" className="w-full" onClick={wakeUp}><Sunrise size={17} />{t('today.imUp')}</Btn>
+              : <Btn kind="primary" size="lg" className="w-full" onClick={goodNight}><Moon size={17} />{t('today.goodNight', { t: fmt12(`${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`) })}</Btn>}
+          </motion.div>
+        )}
 
+        {/* jump to a section, so the long page needs less scrolling */}
+        <div className="mt-3 -mx-4 px-4 flex gap-1.5 overflow-x-auto no-scrollbar">
+          {[['sec-blocks', t('today.blocks')], ['sec-japa', t('today.japa')], ['sec-todo', t('todo.title')], ['sec-log', t('today.lectures')], ['sec-verse', t('today.verse')]].map(([id, l]) => (
+            <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="shrink-0 h-8 px-3 rounded-full border border-line bg-card/80 text-[12.5px] font-medium text-ink2 hover:bg-line2">{l}</button>
+          ))}
+        </div>
         {/* Blocks */}
-        <SectionTitle sub={isToday ? t('today.yourDaySub') : t('today.yourDaySubPast')}>{t('today.yourDay')}</SectionTitle>
-        <Card data-tour="dial" className="p-4 cursor-pointer" onClick={() => setDialOpen(true)}>
-          {!dialOpen && <motion.div layoutId="day-dial"><DayDial day={day} profile={profile} isToday={isToday} nowMin={ln.mins} size={176} /></motion.div>}
-          {dialOpen && <div className="h-[176px]" />}
-          <div className="text-[11px] text-mut text-center mt-2">{t('today.tapOpen')}</div>
-        </Card>
-        <DayDialZoom open={dialOpen} onClose={() => setDialOpen(false)} day={day} profile={profile} isToday={isToday} nowMin={ln.mins} onFill={() => setSheet({ type: 'aifill' })} onReport={() => { setDialOpen(false); setRepOpen(true) }} />
-        <ReportSheet open={repOpen} onClose={() => setRepOpen(false)} st={st} profile={profile} initial={isToday ? 'today' : 'custom'} date={isToday ? null : date} />
-
+        <div id="sec-blocks" className="scroll-mt-4" />
         <SectionTitle sub={day?.wakeAt ? t('today.fromWake', { t: fmt12(day.wakeAt) }) : t('today.fromUsual', { t: fmt12(profile.wake || '04:00') })} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />{t('today.aiFill')}</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />{t('today.timer')}</Btn></div>}>{t('today.blocks')} <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card data-tour="blocks" className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
@@ -259,7 +245,18 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           ))}
         </Card>
 
+        {/* 24-hour glance, right under the blocks */}
+        <SectionTitle sub={isToday ? t('today.yourDaySub') : t('today.yourDaySubPast')}>{t('today.yourDay')}</SectionTitle>
+        <Card data-tour="dial" className="p-4 cursor-pointer" onClick={() => setDialOpen(true)}>
+          {!dialOpen && <motion.div layoutId="day-dial"><DayDial day={day} profile={profile} isToday={isToday} nowMin={ln.mins} size={176} /></motion.div>}
+          {dialOpen && <div className="h-[176px]" />}
+          <div className="text-[11px] text-mut text-center mt-2">{t('today.tapOpen')}</div>
+        </Card>
+        <DayDialZoom open={dialOpen} onClose={() => setDialOpen(false)} day={day} profile={profile} isToday={isToday} nowMin={ln.mins} onFill={() => setSheet({ type: 'aifill' })} onReport={() => { setDialOpen(false); setRepOpen(true) }} />
+        <ReportSheet open={repOpen} onClose={() => setRepOpen(false)} st={st} profile={profile} initial={isToday ? 'today' : 'custom'} date={isToday ? null : date} />
+
         {/* Japa */}
+        <div id="sec-japa" className="scroll-mt-4" />
         <SectionTitle>{t('today.japa')}</SectionTitle>
         <Card data-tour="japa" className="p-4 flex items-center gap-4 cursor-pointer hover:bg-line2/40 transition-colors" onClick={() => setSheet({ type: 'japa' })}>
           <MalaRing value={j?.rounds || 0} max={target} />
@@ -271,7 +268,11 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
           <ChevronRight size={16} className="text-faint" />
         </Card>
 
+        <div id="sec-todo" className="scroll-mt-4" />
+        <TodoCard day={day} profile={profile} saveProfile={saveProfile} onSave={persist} date={date} st={st} />
+
         {/* Lectures */}
+        <div id="sec-log" className="scroll-mt-4" />
         <SectionTitle sub={t('today.lecturesSub')} right={<Btn kind="ghost" size="sm" onClick={() => setSheet({ type: 'lecture' })}><Plus size={14} />{t('common.add')}</Btn>}>{t('today.lectures')}</SectionTitle>
         <Card className={cx(lectures.length ? 'divide-y divide-line' : 'p-4')}>
           {lectures.length ? lectures.map((l, k) => (
@@ -328,6 +329,25 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
             </>
           ) : <p className="text-[13px] text-mut">{t('today.reflectionEmpty')}</p>}
         </Card>
+        {/* Verse: at the end, a quiet close to the page */}
+        <div id="sec-verse" className="scroll-mt-4" />
+        <Card className="mt-3 p-5 relative overflow-hidden" delay={0.05}>
+          <div className="absolute -right-8 -bottom-10 w-28 opacity-[0.07] pointer-events-none"><Feather className="w-full h-auto" /></div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-gold">{t('today.verse')}</div>
+          {myQuote ? (
+            <>
+              <p className="text-[15px] leading-relaxed mt-2 text-ink">“{myQuote.text}”</p>
+              <div className="text-xs text-mut mt-2">{myQuote.source}</div>
+            </>
+          ) : (
+            <>
+              <p className="verse text-[14px] leading-relaxed mt-3 text-shyam">{v.text}</p>
+              <ScrollFill text={v.gist} className="text-[15px] leading-relaxed mt-3 text-ink" />
+              <a href={v.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-shyam2 mt-3 hover:underline">{v.ref} · Śrīla Prabhupāda’s translation and purport<ArrowUpRight size={14} /></a>
+            </>
+          )}
+        </Card>
+
       </div>
 
       <BlockSheet st={st} open={sheet?.type === 'block'} index={sheet?.index} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onChange={persist} />

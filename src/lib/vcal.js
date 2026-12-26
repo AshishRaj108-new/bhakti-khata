@@ -99,7 +99,20 @@ const FESTIVALS = [
   [10, 7, 'Śrī Advaita Saptamī', 'Fast until noon'],
   [10, 12, 'Varāha Dvādaśī', 'Fast until noon'],
   [10, 13, 'Śrī Nityānanda Trayodaśī', 'Fast until noon'],
+  // Vaiṣṇava ācāryas and other holy days (amānta month; tithi 16–30 is the dark fortnight that
+  // the Gauḍīya pūrṇimānta calendar counts in the next month)
+  [10, 20, 'Appearance of Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura', 'Fast until noon'],
+  [8, 19, 'Disappearance of Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura', 'Fast until noon'],
+  [7, 11, 'Disappearance of Śrīla Gaura-kiśora dāsa Bābājī (Utthāna Ekādaśī)', ''],
+  [7, 8, 'Gopāṣṭamī', ''],
+  [6, 23, 'Bahulāṣṭamī · Appearance of Śrī Rādhā-kuṇḍa', ''],
+  [3, 15, 'Guru (Vyāsa) Pūrṇimā · Disappearance of Śrīla Sanātana Gosvāmī', ''],
+  [4, 11, 'Jhulana-yātrā begins', ''],
+  [4, 12, 'Disappearance of Śrīla Rūpa Gosvāmī', ''],
+  [5, 14, 'Ananta Caturdaśī · Disappearance of Śrīla Haridāsa Ṭhākura', ''],
 ]
+// one line of explanation for the holy days of the ācāryas
+export const FEST_KIND = name => (/Appearance of Śrīla|Disappearance of/.test(name) ? 'acharya' : 'festival')
 
 /** Day-by-day panchāṅga for [start, end] (ISO dates) at a location. */
 export function computeDays(start, end, loc = DEFAULT_LOC) {

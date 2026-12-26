@@ -9,6 +9,7 @@ import { Card, Btn, Field, inputCls, toast, cx, PageHeader, Segmented } from '..
 import { Photo } from '../components/Photo.jsx'
 import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
+import { canPin } from '../lib/pin.js'
 import { blocksFor, fmtDate, fmt12, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
 import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
@@ -221,6 +222,10 @@ function DayPage({ profile, saveProfile, pick }) {
         </div>
         <Btn className="w-full" onClick={() => saveProfile({ wake: p.wake, bed: p.bed, roundsTarget: Number(p.roundsTarget) || 16 }).then(() => toast('Saved'))}>Save changes</Btn>
       </Card>
+      <Card className="p-4 mt-4 flex items-center gap-3">
+        <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'To-do suggestions', hi: 'टू-डू सुझाव', hg: 'To-do suggestions' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'Ideas under your to-do list, from your last two weeks.', hi: 'आपकी टू-डू सूची के नीचे, पिछले दो हफ़्तों से सुझाव।', hg: 'To-do list ke neeche, pichhle do hafton se sujhaav.' })}</p></div>
+        <Switch on={profile.todoSuggest !== false} onChange={v => saveProfile({ todoSuggest: v })} label="To-do suggestions" />
+      </Card>
     </SubPage>
   )
 }
@@ -420,6 +425,10 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
         <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Timer in the notification bar', hi: 'नोटिफ़िकेशन बार में टाइमर', hg: 'Notification bar mein timer' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'While a timer runs, it stays in the notification bar with its tag’s icon. Stop it from there or from the app.', hi: 'टाइमर चलते समय वह अपने टैग के आइकन के साथ नोटिफ़िकेशन बार में रहता है।', hg: 'Timer chalte waqt wo apne tag ke icon ke saath notification bar mein rehta hai.' })}</p></div>
         <Switch on={profile.timerNotes !== false} onChange={v => saveProfile({ timerNotes: v })} label="Timer notifications" />
       </Card>
+      {canPin() && profile.timerNotes !== false && <Card className="p-4 mt-4 flex items-center gap-3">
+        <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Cannot be swiped away', hi: 'स्वाइप से न हटे', hg: 'Swipe se na hate' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'The timer stays on the media card until you stop it. Music playing in another app will pause; if you start it again, the ordinary notification is used. Not used for Hearing, Kirtan, Phone or TV.', hi: 'टाइमर बंद करने तक मीडिया कार्ड पर रहता है। दूसरे ऐप का संगीत रुक जाएगा; उसे फिर चलाएँ तो साधारण नोटिफ़िकेशन आता है। श्रवण, कीर्तन, फ़ोन और टीवी में लागू नहीं।', hg: 'Timer band karne tak media card par rehta hai. Doosre app ka gaana ruk jayega; use phir chalaoge toh normal notification aata hai. Hearing, Kirtan, Phone aur TV mein lagu nahi.' })}</p></div>
+        <Switch on={profile.timerPin !== false} onChange={v => saveProfile({ timerPin: v })} label="Pin the timer" />
+      </Card>}
     </SubPage>
   )
 }

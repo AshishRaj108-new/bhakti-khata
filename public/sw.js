@@ -1,5 +1,5 @@
 /* Bhakti Khata service worker: offline app shell + block reminders (FCM web push). */
-const CACHE = 'bk-v3'
+const CACHE = 'bk-v4'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './logo.svg']
 
 self.addEventListener('install', e => {
@@ -60,7 +60,7 @@ async function openStop(id) {
 self.addEventListener('notificationclose', e => {
   const d = e.notification.data || {}
   if (!d.timer || !d.sticky) return
-  e.waitUntil(new Promise(r => setTimeout(r, 1200)).then(() => self.registration.showNotification(d.title || 'Timer running', {
+  e.waitUntil(new Promise(r => setTimeout(r, 500)).then(() => self.registration.showNotification(d.title || 'Timer running', {
     body: d.body || '', icon: d.icon || './icon-192.png', badge: d.badge || './badge-96.png', tag: e.notification.tag,
     requireInteraction: true, silent: true, timestamp: d.start, data: d, actions: [{ action: 'stop', title: 'Stop' }],
   })))
