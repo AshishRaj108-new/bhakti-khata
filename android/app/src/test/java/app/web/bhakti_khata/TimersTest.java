@@ -187,6 +187,45 @@ public class TimersTest {
         assertNotNull(Store.find(c, true)); // the time-lost clock goes on
     }
 
+    @Test
+    public void quickSettingsButtons() throws Exception {
+        assertEquals("0 min", Tiles.gone(20000)); assertEquals("59 min", Tiles.gone(59 * 60000L)); assertEquals("1 h 05", Tiles.gone(65 * 60000L));
+        Tiles.Lost lost = Robolectric.setupService(Tiles.Lost.class);
+        lost.onStartListening();
+        assertEquals(android.service.quicksettings.Tile.STATE_INACTIVE, lost.getQsTile().getState());
+        lost.onClick();
+        assertNotNull(Store.find(c, true));
+        assertEquals(android.service.quicksettings.Tile.STATE_ACTIVE, lost.getQsTile().getState());
+        assertEquals("0 min", String.valueOf(lost.getQsTile().getSubtitle()));
+        lost.onClick();
+        assertNull(Store.find(c, true));
+        assertEquals(2, Store.queue(c).length()); // the start and the stop wait for the app
+
+        tap("START", "now", "japa", "");
+        Tiles.Now now = Robolectric.setupService(Tiles.Now.class);
+        now.onStartListening();
+        assertEquals(android.service.quicksettings.Tile.STATE_ACTIVE, now.getQsTile().getState());
+        assertEquals("Japa", String.valueOf(now.getQsTile().getLabel()));
+        // stands in for the panel itself, which the tests do not have
+        android.app.PendingIntent[] opened = new android.app.PendingIntent[1];
+        Class<?> panel = Class.forName("android.service.quicksettings.IQSService");
+        java.lang.reflect.Field f = android.service.quicksettings.TileService.class.getDeclaredField("mService");
+        f.setAccessible(true);
+        Object fake = java.lang.reflect.Proxy.newProxyInstance(panel.getClassLoader(), new Class<?>[] { panel }, (x, m, args) -> {
+            if (args != null) for (Object o : args) if (o instanceof android.app.PendingIntent) opened[0] = (android.app.PendingIntent) o;
+            return m.getReturnType() == boolean.class ? (Object) false : null;
+        });
+        f.set(now, fake); f.set(lost, fake);
+        now.onClick();
+        assertEquals(PickActivity.class.getName(), ((org.robolectric.shadows.ShadowPendingIntent) Shadow.extract(opened[0])).getSavedIntent().getComponent().getClassName());
+
+        // signed out: a tap starts nothing
+        Store.prefs(c).edit().putBoolean("ready", false).putString("timers", "[]").putString("queue", "[]").commit();
+        lost.onClick();
+        assertNull(Store.find(c, true));
+        assertEquals(MainActivity.class.getName(), ((org.robolectric.shadows.ShadowPendingIntent) Shadow.extract(opened[0])).getSavedIntent().getComponent().getClassName());
+    }
+
     private void save(String name, View v) throws Exception {
         int w = View.MeasureSpec.makeMeasureSpec(656, View.MeasureSpec.EXACTLY);
         v.measure(w, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v.layout(0, 0, 656, v.getMeasuredHeight());

@@ -1,5 +1,5 @@
 /** Bump this with every release that people should hear about; the "What's new" sheet shows once. */
-export const APP_VERSION = '2.6.0'
+export const APP_VERSION = '2.7.0'
 
 // Where "Get the Android app" leads. When the app is live on PhonePe Appstore: put its store link here
 // and set `beta` to false. Nothing else has to change.
@@ -9,6 +9,8 @@ export const ANDROID_APP = {
 }
 
 export const CHANGES = [
+  { en: 'Your month as a story: rounds, devotion, hearing, rising and your best day, to watch and to share. Find it in Insights → Month', hi: 'आपके महीने की स्टोरी: माला, भक्ति, श्रवण, उठना और सबसे अच्छा दिन; देखें और शेयर करें। इनसाइट्स → Month में', hg: 'Aapke mahine ki story: mala, bhakti, śravaṇa, uthna aur sabse achha din; dekho aur share karo. Insights → Month mein' },
+  { en: 'Android app: timer buttons in the quick settings panel, next to Wi-Fi. Add them from Profile → Reminders', hi: 'Android ऐप: क्विक सेटिंग पैनल में Wi-Fi के पास टाइमर बटन। प्रोफ़ाइल → रिमाइंडर से जोड़ें', hg: 'Android app: quick settings panel mein Wi-Fi ke paas timer button. Profile → Reminders se jodo' },
   { en: 'The real Android app is here (test version): home-screen widgets and a clock-style timer. Get it from Profile', hi: 'असली Android ऐप आ गया (टेस्ट वर्ज़न): होम स्क्रीन विजेट और घड़ी जैसा टाइमर। प्रोफ़ाइल से डाउनलोड करें', hg: 'Asli Android app aa gaya (test version): home screen widget aur ghadi jaisa timer. Profile se download karo' },
   { en: 'Holy days of the Vaiṣṇava ācāryas in the calendar, and a note the day before', hi: 'कैलेंडर में वैष्णव आचार्यों के पावन दिन, और एक दिन पहले सूचना', hg: 'Calendar mein Vaiṣṇava ācāryon ke din, aur ek din pehle yaad dilana' },
   { en: 'A tidier Today: time blocks first, the 24-hour glance right under them, the verse at the end, and quick jump buttons', hi: 'साफ़ Today: पहले टाइम ब्लॉक, उनके नीचे 24 घंटे का चक्र, श्लोक आख़िर में, और जल्दी पहुँचने के बटन', hg: 'Saaf Today: pehle time blocks, unke neeche 24 ghante ka chakra, verse aakhir mein, aur jump buttons' },

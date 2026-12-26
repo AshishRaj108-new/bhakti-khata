@@ -9,7 +9,7 @@ import { Card, Btn, Field, inputCls, toast, cx, PageHeader, Segmented } from '..
 import { Photo } from '../components/Photo.jsx'
 import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
-import { NATIVE, shareNative, addWidget, askNotifications, openPhoneSettings, testReminder } from '../lib/native.js'
+import { NATIVE, shareNative, addWidget, addTile, askNotifications, openPhoneSettings, testReminder } from '../lib/native.js'
 import { planReminders } from '../lib/reminders.js'
 import { useNativeInfo, ScreenConsent } from '../components/nativeextras.jsx'
 import { blocksFor, fmtDate, fmt12, logicalNow } from '../lib/time.js'
@@ -20,6 +20,8 @@ import { DEMO, PICKED_DEMO, leaveDemo } from '../lib/demo.js'
 import { useT, usePick, LANGS, useLang } from '../lib/i18n.js'
 import { RestoreSheet, DeleteSheet, FeedbackSheet, ShareButtons } from '../components/account.jsx'
 import { ReportSheet } from '../components/report.jsx'
+import { StoryView, StoryBanner } from '../components/story.jsx'
+import { storyMonth } from '../lib/story.js'
 import { APP_VERSION, ANDROID_APP } from '../lib/version.js'
 
 /* ───────── building blocks: grouped list rows like the phone's own settings ───────── */
@@ -444,8 +446,20 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
         <Row icon={Clock} tone="rose" title={pick({ en: 'Time lost', hi: 'व्यर्थ समय', hg: 'Time lost' })} onClick={() => addWidget('lost')} />
         <Row icon={PlayCircle} tone="shyam" title={pick({ en: 'Doing now, with tags', hi: 'अभी क्या कर रहे हैं, टैग के साथ', hg: 'Abhi kya kar rahe ho, tags ke saath' })} onClick={() => addWidget('now')} />
       </Group>}
+      {NATIVE && <Group title={pick({ en: 'Buttons in the quick settings panel', hi: 'क्विक सेटिंग पैनल में बटन', hg: 'Quick settings panel mein button' })} foot={pick({ en: 'Next to Wi-Fi when you pull down from the top. Works over any app.', hi: 'ऊपर से पैनल खींचने पर Wi-Fi के पास। किसी भी ऐप के ऊपर से चलता है।', hg: 'Upar se panel kheencho toh Wi-Fi ke paas. Kisi bhi app ke upar se chalta hai.' })}>
+        <Row icon={Clock} tone="rose" title={pick({ en: 'Time lost', hi: 'व्यर्थ समय', hg: 'Time lost' })} onClick={() => placeTile('lost', pick)} />
+        <Row icon={PlayCircle} tone="shyam" title={pick({ en: 'Doing now, with tags', hi: 'अभी क्या कर रहे हैं, टैग के साथ', hg: 'Abhi kya kar rahe ho, tags ke saath' })} onClick={() => placeTile('now', pick)} last />
+      </Group>}
     </SubPage>
   )
+}
+
+/** Android 13 and later ask the person themselves; on earlier phones the button is placed by hand. */
+async function placeTile(which, pick) {
+  const r = await addTile(which).catch(() => 'manual')
+  if (r === 'added') toast(pick({ en: 'Button added to the panel', hi: 'बटन पैनल में लग गया', hg: 'Button panel mein lag gaya' }))
+  if (r === 'already') toast(pick({ en: 'It is already in the panel', hi: 'यह पहले से पैनल में है', hg: 'Yeh pehle se panel mein hai' }))
+  if (r === 'manual') toast(pick({ en: 'Pull the panel down fully, tap the pencil (Edit), and drag the Bhakti Khata button up', hi: 'पैनल पूरा नीचे खींचें, पेंसिल (Edit) दबाएँ, और Bhakti Khata का बटन ऊपर खींच लें', hg: 'Panel poora neeche kheencho, pencil (Edit) dabao, aur Bhakti Khata ka button upar kheench lo' }))
 }
 
 /** Android app: reminders kept on the phone, and access to the phone's screen time. */
@@ -475,10 +489,14 @@ function PhoneReminders({ profile, pick }) {
   )
 }
 
-function ReportsPage({ pick, setReport }) {
+function ReportsPage({ pick, setReport, st, profile }) {
+  const [story, setStory] = useState(false)
+  const month = storyMonth(logicalNow(profile).date)
   const items = [['today', FileText, { en: 'Today', hi: 'आज', hg: 'Aaj' }, { en: 'One day, like a daily receipt', hi: 'एक दिन', hg: 'Ek din' }], ['7', CalendarDays, { en: 'Last 7 days', hi: 'पिछले 7 दिन', hg: 'Pichhle 7 din' }, { en: 'Your week', hi: 'आपका हफ़्ता', hg: 'Aapka hafta' }], ['15', Sparkles, { en: 'Last 15 days', hi: 'पिछले 15 दिन', hg: 'Pichhle 15 din' }, { en: 'One Ekādaśī to the next', hi: 'एक एकादशी से अगली तक', hg: 'Ek Ekādaśī se agli tak' }], ['month', CalendarDays, { en: 'This month', hi: 'यह महीना', hg: 'Is mahine' }, { en: 'From the 1st until today', hi: '1 तारीख़ से आज तक', hg: '1 tareekh se aaj tak' }], ['custom', Clock, { en: 'Choose dates', hi: 'तारीख़ चुनें', hg: 'Date chuno' }, { en: 'Any dates you pick', hi: 'जो तारीख़ आप चुनें', hg: 'Jo date aap chuno' }]]
   return (
     <SubPage title={pick({ en: 'Reports & statements', hi: 'रिपोर्ट और स्टेटमेंट', hg: 'Report aur statement' })} sub={pick({ en: 'Send your sādhana like a bank statement: as a picture, a PDF or text', hi: 'अपनी साधना बैंक स्टेटमेंट जैसी भेजें: तस्वीर, PDF या टेक्स्ट', hg: 'Apni sādhana bank statement jaisi bhejo: photo, PDF ya text' })}>
+      <StoryBanner className="mb-4" month={month} onClick={() => setStory(true)} />
+      <StoryView open={story} onClose={() => setStory(false)} st={st} profile={profile} month={month} />
       <Card className="overflow-hidden">
         {items.map(([k, I, l, d], i) => (
           <button key={k} onClick={() => setReport(k)} className={cx('w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-line2/60', i < items.length - 1 && 'border-b border-line')}>

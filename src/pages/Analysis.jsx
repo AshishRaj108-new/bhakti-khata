@@ -9,6 +9,7 @@ import { Card, Btn, Chip, cx, toast, SectionTitle, Empty, inputCls, Segmented, P
 import { Heatmap, HBars, BlockBars, KindBar, DailyColumns, LineChart, JapaCalendar, Delta, Stat, StatGrid } from '../components/charts.jsx'
 import { useT } from '../lib/i18n.js'
 import { ReportSheet, ReportButton } from '../components/report.jsx'
+import { StoryView, StoryBanner } from '../components/story.jsx'
 
 export default function Analysis({ st, profile, uid, readOnly, onOpenDay, cal }) {
   const t = useT()
@@ -75,6 +76,7 @@ function MonthTab({ st, all, profile, today, onOpenDay, readOnly, cal, insights,
     return [...ks].sort().reverse()
   }, [all, today])
   const [m, setM] = useState(months[0])
+  const [story, setStory] = useState(false)
   const s = useMemo(() => analyze(all, monthDates(m, today), profile, today), [all, m, today, profile])
   const sp = useMemo(() => analyze(all, monthDates(prevMonth(m), today), profile, today), [all, m, today, profile])
   const cmp = compare(s, sp)
@@ -84,6 +86,8 @@ function MonthTab({ st, all, profile, today, onOpenDay, readOnly, cal, insights,
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
         {months.map(k => <Chip key={k} on={k === m} onClick={() => setM(k)} className="shrink-0">{monthName(k)}</Chip>)}
       </div>
+      {!readOnly && <StoryBanner className="mt-3" month={m} onClick={() => setStory(true)} />}
+      {!readOnly && <StoryView open={story} onClose={() => setStory(false)} st={st} profile={profile} month={m} />}
       <Report s={s} f={f} cmp={cmp} cmpLabel={monthName(prevMonth(m))} profile={profile} onOpenDay={onOpenDay} month events={cal?.events || {}} />
       <AiPanel st={st} s={s} f={f} label={monthName(m)} periodKey={`mo_${m}`} insights={insights} reload={reloadInsights} readOnly={readOnly} />
     </>

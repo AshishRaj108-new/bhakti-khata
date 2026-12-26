@@ -119,6 +119,25 @@ public class BhaktiNativePlugin extends Plugin {
         call.resolve(new JSObject().put("ok", ok));
     }
 
+    /** Android 13+: asks the person whether to add a button to the quick settings panel. */
+    @PluginMethod
+    public void addTile(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33) { call.resolve(new JSObject().put("result", "manual")); return; }
+        boolean lost = "lost".equals(call.getString("which"));
+        Context c = getContext();
+        c.getSystemService(android.app.StatusBarManager.class).requestAddTileService(
+            new ComponentName(c, lost ? Tiles.Lost.class : Tiles.Now.class),
+            lost ? Store.text(c, "lostShort", c.getString(R.string.widget_lost)) : Store.text(c, "nowShort", c.getString(R.string.widget_now)),
+            android.graphics.drawable.Icon.createWithResource(c, lost ? R.drawable.ic_timer : R.drawable.ic_now),
+            ContextCompat.getMainExecutor(c), r -> call.resolve(new JSObject().put("result", tileAnswer(r))));
+    }
+
+    static String tileAnswer(int r) {
+        if (r == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) return "added";
+        if (r == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) return "already";
+        return r == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED ? "no" : "manual";
+    }
+
     /** Reminders for the coming days, replacing the earlier list. */
     @PluginMethod
     public void remind(PluginCall call) {

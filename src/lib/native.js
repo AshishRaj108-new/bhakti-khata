@@ -82,6 +82,8 @@ export async function newerBuild() {
   return !!at && Date.parse(at) > __BUILD__ + 15 * 60000 // publishing itself takes a few minutes
 }
 export const addWidget = async which => (N ? (await N.addWidget({ which })).ok : false)
+/** Offers a quick settings button: 'added', 'already', 'no' (the person said no) or 'manual' (the phone cannot ask). */
+export const addTile = async which => (N ? (await N.addTile({ which })).result : 'manual')
 export const printPage = name => N.print({ name })
 
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(blob) })

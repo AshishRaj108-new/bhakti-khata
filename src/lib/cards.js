@@ -4,12 +4,12 @@ import { VERSES } from './catalog.js'
 import { NATIVE, shareNative } from './native.js'
 
 export const SITE = 'https://bhakti-khata.web.app'
-const FONT = '"Inter Variable", Inter, "Noto Sans Devanagari", system-ui, sans-serif'
+export const FONT = '"Inter Variable", Inter, "Noto Sans Devanagari", system-ui, sans-serif'
 
-const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src })
+export const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src })
 async function ready() { try { await document.fonts?.ready } catch {} }
 
-function wrap(ctx, text, maxW) {
+export function wrap(ctx, text, maxW) {
   const out = []
   for (const para of String(text).split('\n')) {
     let line = ''
@@ -21,7 +21,7 @@ function wrap(ctx, text, maxW) {
   }
   return out
 }
-function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
+export function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath() }
 function sky(ctx, W, H) {
   const g = ctx.createRadialGradient(W * 0.2, H * 0.05, 40, W * 0.3, H * 0.2, H * 1.05)
   g.addColorStop(0, '#2f46a6'); g.addColorStop(0.45, '#1b2a6b'); g.addColorStop(1, '#0b123a')
@@ -29,7 +29,7 @@ function sky(ctx, W, H) {
   ctx.fillStyle = 'rgba(233,217,168,0.10)'
   for (let y = 22; y < H; y += 44) for (let x = 22; x < W; x += 44) { ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill() }
 }
-const toBlob = c => new Promise(r => c.toBlob(r, 'image/png'))
+export const toBlob = c => new Promise(r => c.toBlob(r, 'image/png'))
 
 /** Square-ish card for sharing the app: a verse, its meaning, the logo and the link. */
 export async function shareCardBlob({ verse, name } = {}) {
