@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
-import { Loader2, Play, Share2, X } from 'lucide-react'
+import { Loader2, Play, Share2, Volume2, VolumeX, X } from 'lucide-react'
 import { useBackClose, useScrollLock, toast, cx } from './ui.jsx'
 import { usePick, useLang } from '../lib/i18n.js'
 import { monthDates, prevMonth } from '../lib/analysis.js'
 import { logicalNow, parseIso } from '../lib/time.js'
 import { buildStory, pageBlob, storyReady, W, H } from '../lib/story.js'
 import { shareImage, SITE } from '../lib/cards.js'
+import { playSong, songOn } from '../lib/song.js'
 
 const OPENING = 1500, STAY = 6500 // milliseconds
 
@@ -27,6 +28,8 @@ function Player({ onClose, st, profile, month }) {
   const [story, setStory] = useState(null)
   const [i, setI] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [sound, setSound] = useState(songOn)
+  const song = useRef(null)
   const canvas = useRef(null), bar = useRef(null)
   const run = useRef({ held: false, busy: false }); run.current.busy = busy
 
@@ -38,6 +41,8 @@ function Player({ onClose, st, profile, month }) {
       .catch(e => { if (live) { toast(String(e?.message || e)); onClose() } })
     return () => { live = false }
   }, [month]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { const s = song.current = playSong(); return () => s.stop() }, [])
 
   const n = story?.pages.length || 0, page = story?.pages[i]
   const go = useCallback(d => setI(x => Math.min(n - 1, Math.max(0, x + d))), [n])
@@ -67,7 +72,7 @@ function Player({ onClose, st, profile, month }) {
   }, [go, onClose])
 
   const press = useRef(null)
-  const down = e => { press.current = { x: e.clientX, y: e.clientY, at: Date.now() }; run.current.held = true }
+  const down = e => { song.current?.wake(); press.current = { x: e.clientX, y: e.clientY, at: Date.now() }; run.current.held = true }
   const cancel = () => { press.current = null; run.current.held = false }
   const up = e => {
     const p = press.current; cancel(); if (!p) return
@@ -97,6 +102,8 @@ function Player({ onClose, st, profile, month }) {
             <div className="absolute inset-x-3 top-3 flex gap-1 pointer-events-none">
               {story.pages.map((p, k) => <span key={p.id} className="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden"><span ref={k === i ? bar : null} className="block h-full bg-white origin-left" style={{ transform: `scaleX(${k < i ? 1 : 0})` }} /></span>)}
             </div>
+            <button onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={() => { song.current?.set(!sound); setSound(!sound) }} aria-pressed={sound} aria-label={pick({ en: 'Music', hi: 'संगीत', hg: 'Music' })}
+              className="absolute right-14 top-6 w-11 h-11 grid place-items-center text-white/90">{sound ? <Volume2 size={22} /> : <VolumeX size={22} />}</button>
             <button onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={onClose} aria-label="Close" className="absolute right-2 top-6 w-11 h-11 grid place-items-center text-white/90"><X size={24} /></button>
           </div>
         )}
