@@ -26,8 +26,8 @@ async function run(env) {
   const g = await google(env)
   const users = await g.listUsers()
   const now = Date.now()
-  let sent = 0
-  for (const u of users) {
+  let sent = 0, failed = 0
+  for (const u of users) try { // one account's trouble must not stop everyone else's reminders
     if (!u.notify || !(u.fcmTokens || []).length) continue
     const date0 = localNow(u, now).date
     // today's own wake / bed times move the blocks
@@ -54,8 +54,8 @@ async function run(env) {
     const patch = { notified }
     if (snoozeDone) patch.snooze = null
     await g.patch(`users/${u.uid}`, patch)
-  }
-  return { users: users.length, sent }
+  } catch (e) { failed++; console.error('reminder', u.uid, e.message) }
+  return { users: users.length, sent, failed }
 }
 
 async function snooze(env, url) {
@@ -161,7 +161,7 @@ async function accessToken(sa) {
 /* ------------------------- Free AI review (Gemini) ------------------------- */
 const AI_DAILY_LIMIT = 15
 async function ai(env, req) {
-  if (!env.GEMINI_API_KEY) throw Object.assign(new Error('AI is not configured on the server (GEMINI_API_KEY missing).'), { status: 501 })
+  if (!env.GEMINI_API_KEY && !env.AI) throw Object.assign(new Error('AI is not configured on the server (no GEMINI_API_KEY and no [ai] binding).'), { status: 501 })
   const uid = await verifyIdToken(env, (req.headers.get('Authorization') || '').replace(/^Bearer /, ''))
   const body = await req.json()
   const prompt = body.prompt

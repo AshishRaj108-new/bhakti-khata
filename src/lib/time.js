@@ -83,8 +83,6 @@ export function currentBlock(user, now = new Date(), day = null) {
   return 5
 }
 
-export const fmtShort = fmtDur
-
 /** "HH:MM" typed for a logical day → minutes from that day's midnight (after-midnight times get +1440). */
 export function logicalMin(hhmm, user) {
   const m = toMin(hhmm)

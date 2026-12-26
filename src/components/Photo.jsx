@@ -11,20 +11,3 @@ export function Photo({ src, onClick, size = 'w-11 h-11', className, label = 'Ph
     </motion.button>
   )
 }
-
-export function fileToDataUrl(file, max = 480) {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      const s = Math.min(img.width, img.height)
-      const c = document.createElement('canvas')
-      c.width = c.height = Math.min(max, s)
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height)
-      URL.revokeObjectURL(url)
-      resolve(c.toDataURL('image/jpeg', 0.86))
-    }
-    img.onerror = reject
-    img.src = url
-  })
-}

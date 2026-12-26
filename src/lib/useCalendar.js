@@ -10,7 +10,7 @@ export function useCalendar(profile, today) {
   const end = addDaysIso(start, 620)
   const id = `${loc.lat},${loc.lon},${loc.tz},${start}`
   const [cal, setCal] = useState(() => {
-    try { const c = JSON.parse(localStorage.getItem(KEY)); if (c?.id === id) return wrap(c, loc) } catch {}
+    try { const c = JSON.parse(localStorage.getItem(KEY)); if (c?.id === id) return revive(c, loc) } catch {}
     return null
   })
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useCalendar(profile, today) {
         const compact = Object.fromEntries(days.map(d => [d.date, { t: d.tithi, m: d.masa, a: d.adhika ? 1 : 0, sr: d.sunrise.toISOString() }]))
         const c = { id, events, days: compact }
         try { localStorage.setItem(KEY, JSON.stringify(c)) } catch {}
-        if (live) setCal(wrap(c, loc))
+        if (live) setCal(revive(c, loc))
       } catch (e) { console.warn('calendar', e) }
     }
     const h = (window.requestIdleCallback || (f => setTimeout(f, 60)))(run)
@@ -32,7 +32,7 @@ export function useCalendar(profile, today) {
   return cal
 }
 
-function wrap(c, loc) {
+function revive(c, loc) {
   const events = {}
   for (const [d, es] of Object.entries(c.events)) events[d] = es.map(e => (e.breakFast ? { ...e, breakFast: { date: e.breakFast.date, after: new Date(e.breakFast.after) } } : e))
   return {

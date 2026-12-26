@@ -2,7 +2,14 @@
 
 A daily sādhana ledger, reviewed every Ekādaśī. Based on Amarendra Prabhu’s class *“Where Is Your Time Going? An Ekādaśī Self-Check”* and the teachings of Śrīla Prabhupāda.
 
+> **Working on this project, or asking an AI to?** Start with [AGENTS.md](AGENTS.md). It leads to the list of everything that exists
+> ([docs/FEATURES.md](docs/FEATURES.md)), why it is so ([docs/DECISIONS.md](docs/DECISIONS.md)), how it was made
+> ([docs/HISTORY.md](docs/HISTORY.md)) and what comes next ([docs/NEXT.md](docs/NEXT.md)).
+
 ## Features
+
+The main ones; the full list is in [docs/FEATURES.md](docs/FEATURES.md).
+
 
 - **Five time blocks a day.** The day is split into four-hour blocks from your wake-up time, plus a final block until bedtime. **A push notification arrives as each block ends.** Tapping it opens that block, and logging takes about 30 seconds. You can also snooze it for 30 minutes.
 - **Activity logging** in four categories: Devotion (japa, hearing, reading, service, kirtan, temple), Duties, Body care and Time lost. **Add your own tags or remove ones you don’t use** (in a block, tap *Edit tags*, or go to Profile → Activity tags). Time adjusts in **±5-minute steps**, and you can also type the minutes.
@@ -45,7 +52,7 @@ npm install
 npm run dev
 ```
 
-Until `src/config.js` is filled in, the app runs in **demo mode** and stores data only in the browser. Go to **Settings → Load sample data** to see every chart populated.
+Until `src/config.js` is filled in, the app runs in **demo mode** and stores data only in the browser. On the sign-in page choose **Try the demo** to see every chart populated.
 
 ---
 
@@ -102,7 +109,7 @@ The app is now live at `https://<project-id>.web.app`.
 ### 7. On your phone
 - **Android**: open the app URL in Chrome, then choose **⋮ → Install app**.
 - **iPhone (iOS 16.4+)**: open the URL in Safari, choose **Share → Add to Home Screen**, then open the app from the home-screen icon. Push notifications only work this way on iOS.
-- In the app, open **Settings** and:
+- In the app, open **Profile** and:
   1. Choose **Enable reminders**, then **Send test**.
   2. Choose your **Location** (Roorkee is the default). Ekādaśī and festivals are then calculated automatically. You can also add your temple’s dates.
   3. Upload **Śrīla Prabhupāda’s photo** and **your own photo**.
@@ -126,31 +133,19 @@ The app is now live at `https://<project-id>.web.app`.
 - Changing your wake-up time or bedtime shifts all reminders automatically.
 
 ## Mentor access
-1. The devotee enters the mentor’s email in **Settings → Mentor**.
-2. The mentor signs in with that email (Google sign-in, or a verified email address), then opens **Settings → I am a mentor**.
+1. The devotee enters the mentor’s email in **Profile → Mentor**.
+2. The mentor signs in with that email (Google sign-in, or a verified email address), then opens **Profile → Mentor**.
 
 ## Troubleshooting
-- **No notifications**: use **Settings → Send test**. On iPhone the app must be opened from the home-screen icon. On Android, allow Chrome in the battery-saver settings.
+- **No notifications**: use **Profile → Reminders → Send test**. On iPhone the app must be opened from the home-screen icon. On Android, allow Chrome in the battery-saver settings.
 - **“permission-denied”**: run `firebase deploy` again so that the Firestore rules are deployed.
 - **Google sign-in popup closes**: check **Authentication → Settings → Authorized domains**.
 - **Worker logs**: `cd worker && npx wrangler tail`
 - **Worker tests**: `cd worker && npm test`
 
 ## Project structure
-```
-src/
-  config.js          Firebase settings
-  lib/analysis.js    Insights, findings and trend logic
-  lib/catalog.js     Activities, triggers, verses
-  lib/vcal.js        Vaiṣṇava calendar (tithi, Ekādaśī, festivals) by location
-  lib/ai.js          Free AI review client
-  lib/store.js       Data layer (Firebase / demo)
-  pages/             Today, Analysis, History, Settings, Mentor, Auth
-  components/        UI kit, charts, entry sheets
-public/sw.js         Offline support and notifications
-firestore.rules      Data security rules
-worker/              Cloudflare Worker (reminders) and tests
-```
+
+See "How it is built" in [AGENTS.md](AGENTS.md), and [docs/FEATURES.md](docs/FEATURES.md) for the file behind each feature.
 
 ## Copyright note
 Śrīla Prabhupāda’s books and photographs are © The Bhaktivedanta Book Trust. The app therefore contains the original Sanskrit verses (public domain) with short summaries in its own words, and links to vedabase.io for Śrīla Prabhupāda’s translations and purports. Users upload their own photos.
@@ -179,7 +174,8 @@ collections. The app can only create them; read them in the Firebase console →
 
 ## Android app (test version)
 
-The folder `android/` wraps the same screens in a real Android app and adds a timer notification and two home-screen widgets.
+The folder `android/` wraps the same screens in a real Android app and adds what a website cannot: a timer
+notification, widgets, quick settings buttons, reminders without internet and screen time.
 Every push to `main` that changes the app builds it on GitHub (`.github/workflows/android.yml`). The newest APK is always at
 `https://github.com/AshishRaj108-new/bhakti-khata/releases/download/beta/Bhakti-Khata-Beta.apk`.
 

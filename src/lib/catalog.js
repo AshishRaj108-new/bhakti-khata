@@ -28,10 +28,6 @@ export const DEFAULT_ACTIVITIES = [
   { id: 'tv', label: 'TV / Streaming', icon: 'Tv', kind: 'waste' },
   { id: 'khali', label: 'Drifting', icon: 'Hourglass', kind: 'waste' },
 ]
-// backwards-compatible exports
-export const ACTIVITIES = DEFAULT_ACTIVITIES
-export const ACT = Object.fromEntries(DEFAULT_ACTIVITIES.map(a => [a.id, a]))
-
 /** Every tag the user may see (defaults minus hidden, plus their own), and a lookup that
  *  also resolves deleted custom tags so old entries keep their category. */
 export function activitiesFor(profile) {

@@ -4,7 +4,7 @@ import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
 process.chdir(root)
-execSync('npx vite build', { stdio: 'inherit' })
+execSync('npm run build', { stdio: 'inherit' })
 const assets = 'android/app/src/main/assets'
 fs.rmSync(`${assets}/public`, { recursive: true, force: true })
 fs.cpSync('dist', `${assets}/public`, { recursive: true, filter: f => !/[\\/](store|\.well-known)([\\/]|$)|og\.jpg$|[\\/]sw\.js$/.test(f) })

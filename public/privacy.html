@@ -24,7 +24,7 @@ header{display:flex;gap:14px;align-items:center;margin-bottom:24px}header img{wi
 <p>Your data is stored in your own account on Google Firebase (Cloud Firestore). Only you can read it. The one exception: if you enter a mentor's email in Settings, that mentor can read your logs after signing in with that email. You can remove the mentor at any time.</p>
 
 <h2>AI features</h2>
-<p>AI is used only when you press an AI button (AI review, AI fill, reading a screen-time screenshot). Then a summary of the relevant logs, the text you typed, or the screenshot you chose is sent to Google Gemini, or to Cloudflare Workers AI as a backup, to produce the answer. It is not used for anything else.</p>
+<p>AI is used only when you press an AI button (AI review, AI fill, reading a screen-time screenshot). Then a summary of the relevant logs, the text you typed, or the screenshot you chose is sent to Google Gemini, or to Cloudflare Workers AI as a backup, to produce the answer. The AI review summary includes your time, japa and screen-time figures and, if you wrote them, reflections. These are free services: under its terms, Google may use what is sent to its free Gemini service to improve its products, and people at Google may read it after it is separated from the account that sent it. So please leave out anything you would not want read, or do not use the AI buttons; the rest of the app works without them. Google’s free service is meant for people aged 18 and over.</p>
 
 <h2>The Android app</h2>
   <p>The Android app keeps running timers and block reminders on your phone. Screen time is read only if you say yes in the app, which first shows what is read and where it goes, and then allow “Usage access” in the phone’s settings. It reads how long each app was open today and yesterday, or on a day you choose, and saves the total and the names and minutes of up to eight apps to your own account, as your Screen time. It reads nothing from inside other apps. Your mentor, if you added one, can see it, and the average and top apps are part of the summary sent when you press AI review. To stop, press Turn off in Profile → Reminders → Screen time by itself, or turn off Usage access in the phone’s settings. We never use it for advertising. Voice typing uses the phone’s own speech service.</p>
@@ -38,7 +38,7 @@ header{display:flex;gap:14px;align-items:center;margin-bottom:24px}header img{wi
 <ul>
 <li><b>Download</b> all your data any time: Profile → Download backup.</li>
 <li><b>Turn off</b> reminders in Profile; this removes the notification token.</li>
-<li><b>Delete your account and all data:</b> Profile → Delete my account. Everything is removed at once. If you cannot sign in, open an issue at the link below and it is removed within 30 days.</li>
+<li><b>Delete your account and all data:</b> Profile → Delete my account. Your logs, reviews, photos and sign-in are removed at once. Feedback and error reports you sent earlier are not part of your logs and stay with the developer, marked only with an account number; ask at the link below to have them removed. If you cannot sign in, open an issue at the link below and it is removed within 30 days.</li>
 </ul>
 
 <h2>Children</h2>

@@ -14,7 +14,7 @@ export async function registerSW() {
 /** Ask permission, get an FCM token and save it with the user's schedule. */
 export async function enableNotifications(st, profile) {
   if (DEMO) return { ok: false, msg: 'Notifications are not available in demo mode. Connect Firebase first (see README).' }
-  if (Capacitor.isNativePlatform()) return { ok: false, msg: 'Block reminders are not in this test version yet. They keep working in the installed web app.' }
+  if (Capacitor.isNativePlatform()) return { ok: false, msg: 'In the Android app the phone itself reminds you: Profile → Reminders.' }
   if (!('Notification' in window) || !('serviceWorker' in navigator)) {
     return { ok: false, msg: isIOS() ? 'On iPhone, add the app to your Home Screen from Safari (Share → Add to Home Screen) and open it from there.' : 'This browser does not support notifications. Please use Chrome.' }
   }
