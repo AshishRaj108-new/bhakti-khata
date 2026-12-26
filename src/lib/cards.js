@@ -1,6 +1,7 @@
 // Pictures drawn in the phone itself: the share card (a verse of Śrīla Prabhupāda with the app's logo)
 // and the report statement. Drawn on a canvas, so they can be sent to WhatsApp or Instagram as images.
 import { VERSES } from './catalog.js'
+import { NATIVE, shareNative } from './native.js'
 
 export const SITE = 'https://bhakti-khata.web.app'
 const FONT = '"Inter Variable", Inter, "Noto Sans Devanagari", system-ui, sans-serif'
@@ -69,6 +70,7 @@ export async function shareCardBlob({ verse, name } = {}) {
 /** Share a picture with text and the link; falls back to saving it and copying the text. */
 export async function shareImage(blob, fileName, text) {
   const file = new File([blob], fileName, { type: blob.type || 'image/png' })
+  if (NATIVE) { await shareNative({ blob, name: fileName, text }); return 'shared' }
   try {
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text, title: 'Bhakti Khata' }); return 'shared' }
   } catch (e) { if (e?.name === 'AbortError') return 'cancelled' }

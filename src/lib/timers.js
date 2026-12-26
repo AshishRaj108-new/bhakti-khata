@@ -6,9 +6,9 @@ import { logicalNow, msToDayMin } from './time.js'
 export const runningTimers = profile => Object.values(profile?.timers || {}).sort((a, b) => a.start - b.start)
 export const lostTimer = profile => runningTimers(profile).find(t => t.kind === 'lost')
 
-export async function startTimer(saveProfile, profile, { act, kind = 'act', label }) {
-  const id = uid()
-  const t = { id, act: act || null, kind, label: label || '', start: Date.now(), date: logicalNow(profile).date }
+/** `at` and `id` are given when the timer was started from a widget while the app was closed. */
+export async function startTimer(saveProfile, profile, { act, kind = 'act', label, at = Date.now(), id = uid() }) {
+  const t = { id, act: act || null, kind, label: label || '', start: at, date: logicalNow(profile, new Date(at)).date }
   await saveProfile({ timers: { ...(profile.timers || {}), [id]: t } })
   return t
 }
@@ -61,7 +61,7 @@ let switching = false
  * Starting an activity closes whatever activity was running; repeated taps while saving are ignored.
  * Timers that started after the one being kept are fully covered by it, so they are discarded, not logged.
  */
-export async function switchNow(st, saveProfile, profile, act) {
+export async function switchNow(st, saveProfile, profile, act, { at = Date.now(), id } = {}) {
   if (switching) return { saved: 0, prev: null, busy: true }
   switching = true
   try {
@@ -71,15 +71,47 @@ export async function switchNow(st, saveProfile, profile, act) {
     for (const t of acts) {
       if (t === keep) continue
       const covered = keep && t.start >= keep.start
-      if (covered || Date.now() - t.start < 60000) await cancelTimer(saveProfile, p, t.id)
-      else { saved += await stopTimer(st, saveProfile, p, t.id); prev = prev || t }
+      if (covered || at - t.start < 60000) await cancelTimer(saveProfile, p, t.id)
+      else { saved += await stopTimer(st, saveProfile, p, t.id, { endMs: at }); prev = prev || t }
       const timers = { ...(p.timers || {}) }; delete timers[t.id]; p = { ...p, timers }
     }
     if (keep && keep.kind !== 'now') {
       const timers = { ...(p.timers || {}), [keep.id]: { ...keep, kind: 'now' } }
       await saveProfile({ timers }); p = { ...p, timers }
     }
-    if (act && !keep) await startTimer(saveProfile, p, { act, kind: 'now' })
+    if (act && !keep) await startTimer(saveProfile, p, { act, kind: 'now', at, id })
     return { saved, prev, kept: keep }
   } finally { switching = false }
+}
+
+/** Saves the taps made on the widgets and the notification, in order, at the time they were made. */
+let applying = false
+export async function applyTaps(st, saveProfile, profile, { list, saved }) {
+  if (applying) return null
+  applying = true
+  const out = { profile, lost: null, min: 0, n: 0 }
+  const save = async patch => { out.profile = { ...out.profile, ...patch }; return saveProfile(patch) }
+  try {
+    for (const c of await list()) {
+      const p = out.profile
+      if (c.type === 'start' && c.kind === 'lost') { if (!lostTimer(p)) await startTimer(save, p, { kind: 'lost', at: c.at, id: c.id }) }
+      else if (c.type === 'start') await switchNow(st, save, p, c.act, { at: c.at, id: c.id })
+      else {
+        const t = p.timers?.[c.id] || (c.kind === 'lost' ? lostTimer(p) : null)
+        if (t && c.at - t.start < 5000) await cancelTimer(save, p, t.id) // tapped by mistake
+        else if (t) { out.min += await stopTimer(st, save, p, t.id, { endMs: c.at }); if (t.kind === 'lost') out.lost = t }
+      }
+      await saved(c.cid); out.n++
+    }
+    return out
+  } finally { applying = false }
+}
+
+/** The reason for a time-lost entry that was stopped without the app open. */
+export async function setLostReason(st, profile, t, trigger) {
+  const day = await st.getDay(t.date); if (!day) return
+  const g = (day.gaya || []).find(x => x.timer === t.id); if (!g) return
+  await st.saveDay(t.date, { ...day,
+    gaya: day.gaya.map(x => (x === g ? { ...x, t: trigger } : x)),
+    entries: (day.entries || []).map(e => (e.id === g.entry ? { ...e, act: TRIGGER_ACT[trigger] || 'khali' } : e)) })
 }

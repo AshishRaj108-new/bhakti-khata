@@ -8,6 +8,7 @@ import { addDays, dateRange, fmtDate, fmtDur, fmtMin, logicalNow, parseIso } fro
 import { verseOfDay } from '../lib/catalog.js'
 import { statementBlob, shareImage, SITE } from '../lib/cards.js'
 import { usePick } from '../lib/i18n.js'
+import { NATIVE, shareNative, printPage } from '../lib/native.js'
 
 const PRESETS = [['today', { en: 'Today', hi: 'आज', hg: 'Aaj' }], ['yesterday', { en: 'Yesterday', hi: 'कल', hg: 'Kal' }], ['7', { en: '7 days', hi: '7 दिन', hg: '7 din' }], ['15', { en: '15 days', hi: '15 दिन', hg: '15 din' }], ['month', { en: 'This month', hi: 'यह महीना', hg: 'Is mahine' }], ['custom', { en: 'Choose dates', hi: 'तारीख़ चुनें', hg: 'Date chuno' }]]
 
@@ -89,6 +90,7 @@ export function ReportSheet({ open, onClose, st, profile, initial = '15', date =
   }
   const text = async () => {
     const t = asText(r)
+    if (NATIVE) return shareNative({ text: t })
     try { if (navigator.share) { await navigator.share({ text: t }); return } } catch (e) { if (e?.name === 'AbortError') return }
     window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank', 'noopener')
   }
@@ -96,6 +98,7 @@ export function ReportSheet({ open, onClose, st, profile, initial = '15', date =
     const w = document.getElementById('bk-print'); if (!w) return
     document.documentElement.classList.add('bk-printing')
     const done = () => { document.documentElement.classList.remove('bk-printing'); removeEventListener('afterprint', done) }
+    if (NATIVE) { setTimeout(() => printPage(`Bhakti Khata ${r.period}`).catch(e => toast(String(e?.message || e))), 80); setTimeout(done, 6000); return }
     addEventListener('afterprint', done)
     setTimeout(() => { window.print(); setTimeout(done, 1500) }, 50)
   }

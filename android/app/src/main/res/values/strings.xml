@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bhakti Khata</string>
+    <string name="title_activity_main">Bhakti Khata</string>
+    <string name="package_name">app.web.bhakti_khata</string>
+    <string name="custom_url_scheme">app.web.bhakti_khata</string>
+    <string name="stop">Stop</string>
+    <string name="widget_lost">Time lost</string>
+    <string name="widget_lost_about">One tap when something pulls you away, one tap when you are back</string>
+    <string name="widget_now">Doing now</string>
+    <string name="widget_now_about">Choose what you are doing; the clock runs until you stop it</string>
+</resources>

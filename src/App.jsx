@@ -20,6 +20,7 @@ import { initialTheme, applyTheme, watchSystemTheme } from './lib/theme.js'
 import { watchErrors } from './lib/errors.js'
 import { APP_VERSION } from './lib/version.js'
 import { PICKED_DEMO } from './lib/demo.js'
+import { clearNative } from './lib/native.js'
 import Today from './pages/Today.jsx'
 // other tabs load on first visit, so the app opens faster; they are fetched quietly in the background too
 const loadAnalysis = () => import('./pages/Analysis.jsx')
@@ -65,7 +66,7 @@ export default function App() {
   profileRef.current = profile
 
   useEffect(() => { getStore().then(setSt) }, [])
-  useEffect(() => { if (!st) return; return st.onUser(u => { setUser(u || null); if (!u) setProfile(undefined) }) }, [st])
+  useEffect(() => { if (!st) return; return st.onUser(u => { setUser(u || null); if (!u) { setProfile(undefined); clearNative().catch(() => {}) } }) }, [st])
   useEffect(() => {
     if (!st || !user) return
     let l = true
@@ -125,6 +126,7 @@ export default function App() {
 
   const saveProfile = useCallback(async patch => {
     const next = { ...profileRef.current, ...patch }
+    profileRef.current = next // several saves in a row must build on each other
     setProfile(next)
     await st.saveProfile(patch)
     return next

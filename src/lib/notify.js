@@ -1,10 +1,12 @@
 import { VAPID_KEY, WORKER_URL } from '../config.js'
 import { DEMO } from './demo.js'
+import { Capacitor } from '@capacitor/core'
 
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 export const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
 
 export async function registerSW() {
+  if (Capacitor.isNativePlatform()) return null // the Android app carries its own files
   if (!('serviceWorker' in navigator)) return null
   try { return await navigator.serviceWorker.register('./sw.js', { scope: './' }) } catch (e) { console.warn('SW', e); return null }
 }
@@ -12,6 +14,7 @@ export async function registerSW() {
 /** Ask permission, get an FCM token and save it with the user's schedule. */
 export async function enableNotifications(st, profile) {
   if (DEMO) return { ok: false, msg: 'Notifications are not available in demo mode. Connect Firebase first (see README).' }
+  if (Capacitor.isNativePlatform()) return { ok: false, msg: 'Block reminders are not in this test version yet. They keep working in the installed web app.' }
   if (!('Notification' in window) || !('serviceWorker' in navigator)) {
     return { ok: false, msg: isIOS() ? 'On iPhone, add the app to your Home Screen from Safari (Share → Add to Home Screen) and open it from there.' : 'This browser does not support notifications. Please use Chrome.' }
   }

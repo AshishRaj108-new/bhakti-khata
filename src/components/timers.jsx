@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Square, Timer, Play, X } from 'lucide-react'
-import { runningTimers, stopTimer, cancelTimer, startTimer, switchNow, elapsed, fmtElapsed } from '../lib/timers.js'
+import { runningTimers, applyTaps, setLostReason, stopTimer, cancelTimer, startTimer, switchNow, elapsed, fmtElapsed } from '../lib/timers.js'
 import { activitiesFor, KINDS, TRIGGERS } from '../lib/catalog.js'
 import { logicalNow, fmtClock, fmtDur, fromMin } from '../lib/time.js'
 import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
 import { Ico } from './icons.jsx'
 import { syncTimerNotes } from '../lib/notify.js'
 import { canPin, pinnable, pin, unpin, isPinned } from '../lib/pin.js'
-import { useT } from '../lib/i18n.js'
+import { useT, useLang, usePick } from '../lib/i18n.js'
+import { NATIVE, syncNative, onNativeTaps, nativeTaps, nativeSaved, askNotifications } from '../lib/native.js'
 
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now())
@@ -39,6 +40,7 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   // notification panel. On Android the timer sits on the media card, which cannot be swiped away;
   // where that is not possible, one ordinary notification per running timer.
   useEffect(() => {
+    if (NATIVE) return // the Android app has its own (below)
     const on = profile?.timerNotes !== false
     const notes = () => {
       const list = timersRef.current || []
@@ -54,6 +56,22 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
     document.addEventListener('visibilitychange', v); return () => { clearInterval(tick); document.removeEventListener('visibilitychange', v) }
   }, [idsKey, profile?.timerNotes, profile?.timerPin]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => unpin(), [])
+  // Android app: save the taps made on the widgets, then show the current timers there
+  const lang = useLang()
+  const [reason, setReason] = useState(null)
+  const live = useRef({}); live.current = { profile, lang }
+  const look = JSON.stringify([idsKey, lang, profile?.recentNow, profile?.tagColors, profile?.hiddenActs, profile?.customActs, profile?.timerPin, profile?.timerNotes])
+  const catchUp = async () => {
+    try {
+      const r = await applyTaps(st, saveProfile, live.current.profile, { list: nativeTaps, saved: nativeSaved })
+      if (r?.n) { onSaved?.(); if (r.min) toast(`${fmtDur(r.min)} saved`); if (r.lost) setReason(r.lost) }
+      // a tap made in between is waiting: save it too
+      if (r && !(await syncNative(r.n ? r.profile : live.current.profile, live.current.lang))) setTimeout(catchUp, 50)
+    } catch (e) { console.error(e) }
+  }
+  useEffect(() => { if (NATIVE) catchUp() }, [look]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (NATIVE ? onNativeTaps(catchUp) : undefined), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (NATIVE && all.length && !localStorage.getItem('bk-asked-notes')) { localStorage.setItem('bk-asked-notes', '1'); askNotifications().catch(() => {}) } }, [idsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // tapping that notification opens the stop screen
   useEffect(() => {
     const open = id => { const t = (timersRef.current || []).find(x => x.id === id); if (t) setStopping(t) }
@@ -69,7 +87,7 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   }, [])
   const actTimers = all.filter(t => t.kind !== 'lost').sort((a, b) => a.start - b.start)
   const extra = actTimers.length > 1
-  if (!timers.length && !stopping && !extra) return null
+  if (!timers.length && !stopping && !extra && !reason) return null
   const today = logicalNow(profile).date
   const keepOne = async () => {
     try { await switchNow(st, saveProfile, profile, actTimers[0].act); toast(`Kept ${map[actTimers[0].act]?.label}. The extra timers were removed.`); onSaved?.() }
@@ -114,7 +132,20 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
         </div>
       </div>
       <StopSheet t={stopping} onClose={() => setStopping(null)} st={st} profile={profile} saveProfile={saveProfile} onSaved={onSaved} />
+      <ReasonSheet t={reason} onClose={() => setReason(null)} onPick={async x => { const t = reason; setReason(null); try { await setLostReason(st, profile, t, x); onSaved?.() } catch (e) { toast(`Could not save: ${e?.message || e}`) } }} />
     </>
+  )
+}
+
+/** After stopping "time lost" from the widget or the notification: what was it? The time is already saved. */
+function ReasonSheet({ t, onClose, onPick }) {
+  const pick = usePick()
+  return (
+    <Sheet open={!!t} onClose={onClose} title={pick({ en: 'What took the time?', hi: 'समय किसमें गया?', hg: 'Time kisme gaya?' })} subtitle={pick({ en: 'The time is already saved', hi: 'समय सेव हो चुका है', hg: 'Time save ho chuka hai' })}>
+      <div className="grid grid-cols-2 gap-1.5">
+        {TRIGGERS.map(x => <Chip key={x.id} onClick={() => onPick(x.id)} className="justify-start"><Ico name={x.icon} size={15} className="text-mut" />{x.label}</Chip>)}
+      </div>
+    </Sheet>
   )
 }
 

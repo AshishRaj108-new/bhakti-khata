@@ -176,3 +176,17 @@ Firestore rules and the Cloudflare worker are still deployed by hand (`firebase 
 
 Feedback from Profile and automatic error reports are written to the `feedback` and `errorReports`
 collections. The app can only create them; read them in the Firebase console → Firestore.
+
+## Android app (test version)
+
+The folder `android/` wraps the same screens in a real Android app and adds a timer notification and two home-screen widgets.
+Every push to `main` that changes the app builds it on GitHub (`.github/workflows/android.yml`). The newest APK is always at
+`https://github.com/AshishRaj108-new/bhakti-khata/releases/download/beta/Bhakti-Khata-Beta.apk`.
+
+One-time setup, in Settings > Secrets and variables > Actions:
+
+- `ANDROID_KEYSTORE_BASE64`: the signing key as text
+- `ANDROID_KEYSTORE_PASSWORD`: its password
+
+Never commit the key or its password. Without the same key, phones refuse to update an installed app.
+Google sign-in also needs the key's SHA-1 in Firebase (Project settings > Your apps > Android).

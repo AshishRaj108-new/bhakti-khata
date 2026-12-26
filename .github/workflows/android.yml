@@ -1,0 +1,64 @@
+# Builds the Android test app (Bhakti Khata Beta) and puts the APK on the repository's Releases page.
+# Runs after a push that changes the app, or by hand: Actions > Android app > Run workflow.
+# One-time setup: two repository secrets, ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'public/**', 'android/**', 'scripts/**', 'index.html', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # only to publish the APK under Releases
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASS" ]; then echo "::error::Add the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD first (README, Android app)"; exit 1; fi
+          echo "$KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/app.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/app.keystore" -storepass "$PASS" -alias beta > /dev/null || { echo "::error::The key and the password do not match"; exit 1; }
+      - run: npm ci
+      - name: Web part
+        run: node scripts/android-web.mjs
+      - name: Tests (timer, notification, widgets)
+        working-directory: android
+        run: bash ./gradlew :app:testDebugUnitTest --console=plain
+      - name: APK
+        working-directory: android
+        env:
+          BK_KEYSTORE: ${{ runner.temp }}/app.keystore
+          BK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BK_KEY_ALIAS: beta
+        run: |
+          bash ./gradlew :app:assembleRelease --console=plain -Pcode=$((GITHUB_RUN_NUMBER + 10))
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Bhakti-Khata-Beta.apk"
+      - name: Publish under Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view beta > /dev/null 2>&1 || gh release create beta --prerelease --title "Bhakti Khata Beta" --notes "Test version of the Android app. Always the latest build."
+          gh release upload beta "$RUNNER_TEMP/Bhakti-Khata-Beta.apk" --clobber
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/app.keystore"

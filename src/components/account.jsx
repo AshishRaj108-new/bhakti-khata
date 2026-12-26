@@ -1,3 +1,4 @@
+import { NATIVE } from '../lib/native.js'
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Check, CloudOff, Loader2, Upload, AlertTriangle, Bug, Lightbulb, Heart, Share2, Copy, Sparkles } from 'lucide-react'
@@ -158,7 +159,7 @@ export async function shareApp(t, name) {
     const { shareCardBlob, shareImage } = await import('../lib/cards.js')
     const { blob } = await shareCardBlob({ name })
     const file = new File([blob], 'bhakti-khata.png', { type: 'image/png' })
-    if (navigator.canShare?.({ files: [file] })) { await shareImage(blob, 'bhakti-khata.png', text); return }
+    if (NATIVE || navigator.canShare?.({ files: [file] })) { await shareImage(blob, 'bhakti-khata.png', text); return }
   } catch (e) { if (e?.name === 'AbortError') return }
   try { if (navigator.share) { await navigator.share({ title: 'Bhakti Khata', text: t('share.text'), url: SITE }); return } } catch (e) { if (e?.name === 'AbortError') return }
   try { await navigator.clipboard.writeText(text); toast(t('share.copied')) } catch {}

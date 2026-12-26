@@ -5,9 +5,10 @@
 // Android lets one app play at a time: if another app starts playing, the card goes and the
 // ordinary notification takes over. For that reason it is not used for tags that need sound.
 import { artFor } from './notify.js'
+import { NATIVE } from './native.js'
 
 const NEEDS_SOUND = new Set(['shravan', 'kirtan', 'phone', 'tv'])
-export const canPin = () => /android/i.test(navigator.userAgent) && 'mediaSession' in navigator
+export const canPin = () => !NATIVE && /android/i.test(navigator.userAgent) && 'mediaSession' in navigator
 export const pinnable = t => !!t && !NEEDS_SOUND.has(t.act)
 
 let audio = null, want = null, shownId = null, onChange = null, waiting = false

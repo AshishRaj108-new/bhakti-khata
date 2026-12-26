@@ -1,5 +1,6 @@
 // Data layer. Real mode: Firebase Auth + Firestore (offline cache on).
 // Demo mode (config not filled): everything in this browser's localStorage.
+import { NATIVE, googleIdToken } from './native.js'
 import { firebaseConfig } from '../config.js'
 import { DEMO } from './demo.js'
 import { addDays, iso, fromMin } from './time.js'
@@ -123,7 +124,8 @@ async function firebaseImpl() {
   const A = await import('firebase/auth')
   const F = await import('firebase/firestore')
   const app = initializeApp(firebaseConfig)
-  const auth = A.getAuth(app)
+  // inside the Android app there is no browser window to open for sign-in, so only the storage is set up
+  const auth = NATIVE ? A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] }) : A.getAuth(app)
   let db
   try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }) }
   catch { db = F.getFirestore(app) }
@@ -141,7 +143,11 @@ async function firebaseImpl() {
       try { await A.sendEmailVerification(c.user) } catch {}
       return c
     },
-    google: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
+    async google() {
+      if (!NATIVE) return A.signInWithPopup(auth, new A.GoogleAuthProvider())
+      const t = await googleIdToken(firebaseConfig.apiKey, firebaseConfig.authDomain)
+      return t ? A.signInWithCredential(auth, A.GoogleAuthProvider.credential(t)) : null
+    },
     signOut: () => A.signOut(auth),
     resetPassword: e => A.sendPasswordResetEmail(auth, e),
     sendVerify: () => A.sendEmailVerification(auth.currentUser),
@@ -184,7 +190,7 @@ async function firebaseImpl() {
     signInMethod: () => (auth.currentUser?.providerData || []).some(p => p.providerId === 'google.com') ? 'google' : 'password',
     async reauth(password) {
       const user = auth.currentUser
-      if ((user.providerData || []).some(p => p.providerId === 'google.com')) await A.reauthenticateWithPopup(user, new A.GoogleAuthProvider())
+      if ((user.providerData || []).some(p => p.providerId === 'google.com')) await (NATIVE ? googleIdToken(firebaseConfig.apiKey, firebaseConfig.authDomain).then(t => { if (!t) throw new Error('Sign-in was cancelled'); return A.reauthenticateWithCredential(user, A.GoogleAuthProvider.credential(t)) }) : A.reauthenticateWithPopup(user, new A.GoogleAuthProvider()))
       else await A.reauthenticateWithCredential(user, A.EmailAuthProvider.credential(user.email, password))
     },
     /** Deletes every document of this user, then the sign-in account itself. Call reauth() first. */

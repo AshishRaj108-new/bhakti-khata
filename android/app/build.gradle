@@ -1,0 +1,65 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+android {
+    namespace = "app.web.bhakti_khata"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        // The test version is a separate app, so it never touches the one from the store.
+        // Store build: ./gradlew assembleRelease -PappId=app.web.bhakti_khata.twa -PappLabel="Bhakti Khata"
+        applicationId project.findProperty('appId') ?: 'app.web.bhakti_khata.beta'
+        manifestPlaceholders = [appLabel: project.findProperty('appLabel') ?: 'Bhakti Khata Beta']
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((project.findProperty('code') ?: '1') as Integer)
+        versionName "3.0.0"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // The key is never in the repository: its place and passwords come from the environment.
+    signingConfigs {
+        release {
+            if (System.getenv('BK_KEYSTORE')) {
+                storeFile file(System.getenv('BK_KEYSTORE'))
+                storePassword System.getenv('BK_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BK_KEY_ALIAS')
+                keyPassword System.getenv('BK_KEY_PASSWORD') ?: System.getenv('BK_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2' } } }
+    buildTypes {
+        release {
+            if (System.getenv('BK_KEYSTORE')) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Google sign-in
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation 'androidx.test:core:1.7.0'
+    testImplementation 'org.robolectric:robolectric:4.16'
+}
+
+apply from: 'capacitor.build.gradle'
+

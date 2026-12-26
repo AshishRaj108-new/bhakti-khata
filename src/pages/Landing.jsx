@@ -1,3 +1,4 @@
+import { NATIVE } from '../lib/native.js'
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { ArrowRight, Download, Timer, Hourglass, CircleDot, Clock3, CalendarHeart, Sparkles, Shield, Smartphone } from 'lucide-react'
@@ -11,7 +12,7 @@ const out = [0.16, 1, 0.3, 1]
 /** The phone's "install this app" offer, kept for our own button. */
 let deferred = null
 if (typeof window !== 'undefined') addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; dispatchEvent(new Event('bk-installable')) })
-export const isInstalled = () => typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone || document.referrer.startsWith('android-app://'))
+export const isInstalled = () => typeof window !== 'undefined' && (NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone || document.referrer.startsWith('android-app://'))
 
 const FEATURES = [
   [Timer, { en: 'Doing now', hi: 'अभी कर रहे हैं', hg: 'Doing now' }, { en: 'One tap per activity. The clock and the blocks look after themselves.', hi: 'हर काम पर एक टैप। घड़ी और ब्लॉक अपने-आप संभलते हैं।', hg: 'Har kaam par ek tap. Ghadi aur blocks apne aap sambhalte hain.' }],
@@ -76,7 +77,7 @@ export function Landing({ lang, setLang, onStart }) {
 
         <div className="mt-8 rounded-2xl bg-good-soft p-4 flex gap-3">
           <Shield size={20} className="text-good shrink-0 mt-0.5" />
-          <p className="text-[13.5px] text-ink2 leading-relaxed">{pick({ en: 'No ads, no tracking. Your data stays in your own account; download or delete it any time.', hi: 'कोई विज्ञापन या ट्रैकिंग नहीं। आपका डेटा आपके अपने अकाउंट में रहता है; कभी भी डाउनलोड या मिटा सकते हैं।', hg: 'Koi ads ya tracking nahi. Aapka data aapke apne account mein rehta hai; kabhi bhi download ya delete kar sakte ho.' })} <a href="./privacy.html" className="text-shyam2 underline underline-offset-2">{pick({ en: 'Privacy policy', hi: 'गोपनीयता नीति', hg: 'Privacy policy' })}</a></p>
+          <p className="text-[13.5px] text-ink2 leading-relaxed">{pick({ en: 'No ads, no tracking. Your data stays in your own account; download or delete it any time.', hi: 'कोई विज्ञापन या ट्रैकिंग नहीं। आपका डेटा आपके अपने अकाउंट में रहता है; कभी भी डाउनलोड या मिटा सकते हैं।', hg: 'Koi ads ya tracking nahi. Aapka data aapke apne account mein rehta hai; kabhi bhi download ya delete kar sakte ho.' })} <a href="https://bhakti-khata.web.app/privacy.html" className="text-shyam2 underline underline-offset-2">{pick({ en: 'Privacy policy', hi: 'गोपनीयता नीति', hg: 'Privacy policy' })}</a></p>
         </div>
 
         <button onClick={onStart} className="mt-6 w-full h-13 py-3.5 rounded-xl bg-shyam text-white font-semibold inline-flex items-center justify-center gap-2">{pick({ en: 'Sign in or create an account', hi: 'साइन इन करें या अकाउंट बनाएँ', hg: 'Sign in karo ya account banao' })}<ArrowRight size={17} /></button>

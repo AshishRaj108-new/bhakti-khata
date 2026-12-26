@@ -10,6 +10,7 @@ import { Photo } from '../components/Photo.jsx'
 import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
 import { canPin } from '../lib/pin.js'
+import { NATIVE, shareNative, addWidget } from '../lib/native.js'
 import { blocksFor, fmtDate, fmt12, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
 import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
@@ -79,6 +80,7 @@ export default function Settings(props) {
     const today = logicalNow(profile).date
     const days = await st.allDays(); const reviews = await st.listReviews(); const insights = await st.listInsights()
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile, days, reviews, insights }, null, 2)], { type: 'application/json' })
+    if (NATIVE) return shareNative({ blob, name: `bhakti-khata-${today}.json` })
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `bhakti-khata-${today}.json`; a.click()
   }
   const loc = profile.location || DEFAULT_LOC
@@ -153,7 +155,7 @@ export default function Settings(props) {
           <div className="mt-8">
             <Btn kind="secondary" className="w-full h-12" onClick={() => (PICKED_DEMO ? leaveDemo() : st.signOut())}><LogOut size={16} />{PICKED_DEMO ? 'Leave the demo' : t('set.signOut')}</Btn>
           </div>
-          <div className="text-center text-[11px] text-faint mt-6">Bhakti Khata {APP_VERSION} · <a href="./privacy.html" className="underline">Privacy</a></div>
+          <div className="text-center text-[11px] text-faint mt-6">Bhakti Khata {APP_VERSION} · <a href="https://bhakti-khata.web.app/privacy.html" target="_blank" rel="noreferrer" className="underline">Privacy</a></div>
         </div>
       </div>
     )
@@ -425,6 +427,10 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
         <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Timer in the notification bar', hi: 'नोटिफ़िकेशन बार में टाइमर', hg: 'Notification bar mein timer' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'While a timer runs, it stays in the notification bar with its tag’s icon. Stop it from there or from the app.', hi: 'टाइमर चलते समय वह अपने टैग के आइकन के साथ नोटिफ़िकेशन बार में रहता है।', hg: 'Timer chalte waqt wo apne tag ke icon ke saath notification bar mein rehta hai.' })}</p></div>
         <Switch on={profile.timerNotes !== false} onChange={v => saveProfile({ timerNotes: v })} label="Timer notifications" />
       </Card>
+      {NATIVE && <Group title={pick({ en: 'Home screen widgets', hi: 'होम स्क्रीन विजेट', hg: 'Home screen widget' })} foot={pick({ en: 'Tap one to place it. If nothing happens, long-press the home screen and choose Widgets.', hi: 'लगाने के लिए टैप करें। कुछ न हो तो होम स्क्रीन को दबाकर Widgets चुनें।', hg: 'Lagane ke liye tap karo. Kuch na ho toh home screen daba ke rakho aur Widgets chuno.' })}>
+        <Row icon={Clock} tone="rose" title={pick({ en: 'Time lost', hi: 'व्यर्थ समय', hg: 'Time lost' })} onClick={() => addWidget('lost')} />
+        <Row icon={PlayCircle} tone="shyam" title={pick({ en: 'Doing now, with tags', hi: 'अभी क्या कर रहे हैं, टैग के साथ', hg: 'Abhi kya kar rahe ho, tags ke saath' })} onClick={() => addWidget('now')} />
+      </Group>}
       {canPin() && profile.timerNotes !== false && <Card className="p-4 mt-4 flex items-center gap-3">
         <div className="flex-1"><div className="text-[15px] font-medium">{pick({ en: 'Cannot be swiped away', hi: 'स्वाइप से न हटे', hg: 'Swipe se na hate' })}</div><p className="text-[12.5px] text-mut mt-0.5">{pick({ en: 'The timer stays on the media card until you stop it. Music playing in another app will pause; if you start it again, the ordinary notification is used. Not used for Hearing, Kirtan, Phone or TV.', hi: 'टाइमर बंद करने तक मीडिया कार्ड पर रहता है। दूसरे ऐप का संगीत रुक जाएगा; उसे फिर चलाएँ तो साधारण नोटिफ़िकेशन आता है। श्रवण, कीर्तन, फ़ोन और टीवी में लागू नहीं।', hg: 'Timer band karne tak media card par rehta hai. Doosre app ka gaana ruk jayega; use phir chalaoge toh normal notification aata hai. Hearing, Kirtan, Phone aur TV mein lagu nahi.' })}</p></div>
         <Switch on={profile.timerPin !== false} onChange={v => saveProfile({ timerPin: v })} label="Pin the timer" />
@@ -507,7 +513,7 @@ function HelpPage({ onHelp, onGuide, onSpot, onNews, t }) {
       <Card className="overflow-hidden">
         {[[PlayCircle, 'teal', 'set.tour', onGuide], [Compass, 'shyam', 'set.spot', onSpot], [LifeBuoy, 'gold', 'set.faq', onHelp], [Sparkles, 'violet', 'set.whatsNew', onNews]].map(([I, tone, k, fn], i, a) => <Row key={k} icon={I} tone={tone} title={t(k)} onClick={fn} last={i === a.length - 1} />)}
       </Card>
-      <Card className="mt-4 overflow-hidden"><Row icon={Info} tone="slate" title="Privacy policy" onClick={() => window.open('./privacy.html', '_blank')} last /></Card>
+      <Card className="mt-4 overflow-hidden"><Row icon={Info} tone="slate" title="Privacy policy" onClick={() => window.open('https://bhakti-khata.web.app/privacy.html', '_blank')} last /></Card>
     </SubPage>
   )
 }
