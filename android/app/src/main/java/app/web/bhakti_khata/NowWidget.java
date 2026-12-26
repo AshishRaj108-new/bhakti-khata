@@ -1,10 +1,13 @@
 package app.web.bhakti_khata;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 import org.json.JSONArray;
@@ -17,11 +20,26 @@ public class NowWidget extends AppWidgetProvider {
     private static final int[] NAME = { R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5 };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { refresh(c); }
 
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        ComponentName me = new ComponentName(c, NowWidget.class);
-        if (m.getAppWidgetIds(me).length > 0) m.updateAppWidget(me, view(c));
+        for (int id : m.getAppWidgetIds(new ComponentName(c, NowWidget.class))) {
+            int[] s = LostWidget.size(m, id);
+            m.updateAppWidget(id, s[0] < 200 || s[1] < 110 ? icon(c) : view(c));
+        }
+    }
+
+    /** One tap opens a small list of tags over the home screen. */
+    static RemoteViews icon(Context c) {
+        JSONObject t = Store.find(c, false);
+        RemoteViews v = LostWidget.iconView(c, t, t != null ? Notes.color(t) : 0xff2b3f97, Store.text(c, "nowShort", "Doing now"));
+        android.graphics.Bitmap icon = t == null ? null : Store.icon(c, t);
+        if (icon != null) v.setImageViewBitmap(R.id.icon, icon); else v.setImageViewResource(R.id.icon, R.drawable.ic_now);
+        Intent pick = new Intent(c, PickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        v.setOnClickPendingIntent(R.id.root, !Store.prefs(c).getBoolean("ready", false) ? Notes.openApp(c)
+            : PendingIntent.getActivity(c, 3, pick, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        return v;
     }
 
     static RemoteViews view(Context c) {
@@ -50,7 +68,7 @@ public class NowWidget extends AppWidgetProvider {
     }
 
     /** The tag's colour at 15% on white. */
-    private static int tint(int c) {
+    static int tint(int c) {
         return Color.rgb(255 - (255 - Color.red(c)) * 15 / 100, 255 - (255 - Color.green(c)) * 15 / 100, 255 - (255 - Color.blue(c)) * 15 / 100);
     }
 }

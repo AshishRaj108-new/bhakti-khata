@@ -167,6 +167,34 @@ public class TimersTest {
         draw("note-lost", Notes.view(c, new JSONObject(t.toString()).put("kind", "lost").put("act", "").put("label", "Time ja raha hai").put("color", "#e0445a"), R.layout.note_big, false), 344, 164);
     }
 
+    @Test
+    public void iconWidgetsAndTheList() throws Exception {
+        java.nio.file.Files.copy(getClass().getResourceAsStream("/japa.png"), Store.iconFile(c, "japa").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        draw("icon-lost", LostWidget.icon(c), 76, 92); draw("icon-now", NowWidget.icon(c), 76, 92);
+        PickActivity idle = Robolectric.buildActivity(PickActivity.class).setup().get();
+        save("pick-idle", idle.findViewById(R.id.root));
+        android.view.ViewGroup rows = idle.findViewById(R.id.row);
+        ((android.view.ViewGroup) rows.getChildAt(0)).getChildAt(0).performClick(); // Japa
+        assertTrue(idle.isFinishing());
+        assertEquals("japa", Store.find(c, false).getString("act"));
+        tap("START", "lost", "", "");
+        View lost = draw("icon-lost-on", LostWidget.icon(c), 76, 92); draw("icon-now-on", NowWidget.icon(c), 76, 92);
+        assertEquals(View.VISIBLE, lost.findViewById(R.id.clock).getVisibility());
+        PickActivity run = Robolectric.buildActivity(PickActivity.class).setup().get();
+        save("pick-on", run.findViewById(R.id.root));
+        run.findViewById(R.id.stop).performClick();
+        assertNull(Store.find(c, false));
+        assertNotNull(Store.find(c, true)); // the time-lost clock goes on
+    }
+
+    private void save(String name, View v) throws Exception {
+        int w = View.MeasureSpec.makeMeasureSpec(656, View.MeasureSpec.EXACTLY);
+        v.measure(w, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v.layout(0, 0, 656, v.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(656, v.getMeasuredHeight(), Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));
+        File out = new File("build/widgets/" + name + ".png"); out.getParentFile().mkdirs();
+        try (FileOutputStream o = new FileOutputStream(out)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+    }
+
     /** Pictures of the widgets, in app/build/widgets */
     private View draw(String name, RemoteViews r, int w, int h) throws Exception {
         View v = r.apply(c, new FrameLayout(c));

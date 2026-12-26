@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="50dp" android:targetCellWidth="3" android:targetCellHeight="1" android:minResizeWidth="110dp" android:minResizeHeight="40dp"
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="40dp" android:minHeight="40dp" android:targetCellWidth="1" android:targetCellHeight="1" android:minResizeWidth="40dp" android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:updatePeriodMillis="0" android:description="@string/widget_lost_about"
-    android:initialLayout="@layout/widget_lost" android:previewLayout="@layout/widget_lost"/>
+    android:initialLayout="@layout/widget_icon" android:previewLayout="@layout/widget_icon"/>

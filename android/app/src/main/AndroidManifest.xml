@@ -34,6 +34,9 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
+        <!-- the small list of tags that the "Doing now" icon opens over the home screen -->
+        <activity android:name=".PickActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@style/Pick" />
+
         <!-- the running timer in the notification panel -->
         <service
             android:name=".TimerService"

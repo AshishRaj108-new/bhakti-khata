@@ -10,9 +10,9 @@ export const NATIVE = Capacitor.isNativePlatform()
 const N = NATIVE ? registerPlugin('BhaktiNative') : null
 
 const WORDS = {
-  en: { lost: 'Time is being lost', since: 'Since {t}', stopSave: 'Stop and save', askStop: 'Stop the timer?', save: 'Save', discard: 'Discard', keep: 'Keep running', logNow: 'Log now', later: 'In 30 min', ask: 'What are you doing now?', open: 'Open the app once to begin' },
-  hi: { lost: 'समय जा रहा है', since: '{t} से', stopSave: 'बंद करें, सेव करें', askStop: 'टाइमर बंद करें?', save: 'सेव करें', discard: 'बिना सेव हटाएँ', keep: 'चलने दें', logNow: 'अभी लिखें', later: '30 मिनट बाद', ask: 'अभी क्या कर रहे हैं?', open: 'शुरू करने के लिए एक बार ऐप खोलें' },
-  hg: { lost: 'Time ja raha hai', since: '{t} se', stopSave: 'Band karke save', askStop: 'Timer band karun?', save: 'Save karo', discard: 'Bina save', keep: 'Chalne do', logNow: 'Abhi likho', later: '30 min baad', ask: 'Abhi kya kar rahe ho?', open: 'Shuru karne ke liye ek baar app kholo' },
+  en: { lost: 'Time is being lost', since: 'Since {t}', stopSave: 'Stop and save', askStop: 'Stop the timer?', save: 'Save', discard: 'Discard', keep: 'Keep running', logNow: 'Log now', later: 'In 30 min', ask: 'What are you doing now?', lostShort: 'Time lost', nowShort: 'Doing now', open: 'Open the app once to begin' },
+  hi: { lost: 'समय जा रहा है', since: '{t} से', stopSave: 'बंद करें, सेव करें', askStop: 'टाइमर बंद करें?', save: 'सेव करें', discard: 'बिना सेव हटाएँ', keep: 'चलने दें', logNow: 'अभी लिखें', later: '30 मिनट बाद', ask: 'अभी क्या कर रहे हैं?', lostShort: 'व्यर्थ समय', nowShort: 'अभी क्या', open: 'शुरू करने के लिए एक बार ऐप खोलें' },
+  hg: { lost: 'Time ja raha hai', since: '{t} se', stopSave: 'Band karke save', askStop: 'Timer band karun?', save: 'Save karo', discard: 'Bina save', keep: 'Chalne do', logNow: 'Abhi likho', later: '30 min baad', ask: 'Abhi kya kar rahe ho?', lostShort: 'Time lost', nowShort: 'Abhi kya?', open: 'Shuru karne ke liye ek baar app kholo' },
 }
 
 const sent = new Set()
@@ -21,7 +21,7 @@ export async function syncNative(profile, lang) {
   if (!N) return true
   const { visible, map } = activitiesFor(profile)
   const recent = (profile.recentNow || []).map(id => map[id]).filter(a => a && visible.includes(a))
-  const tags = [...recent, ...visible.filter(a => a.kind !== 'waste' && !recent.includes(a))].slice(0, 6)
+  const tags = [...recent, ...visible.filter(a => a.kind !== 'waste' && !recent.includes(a))].slice(0, 12) // the first six also fill the widget when it is stretched
   const w = WORDS[lang] || WORDS.en
   const timers = Object.values(profile.timers || {}).map(t => t.kind === 'lost'
     ? { id: t.id, kind: 'lost', act: '', start: t.start, label: w.lost, color: '#e0445a' }
