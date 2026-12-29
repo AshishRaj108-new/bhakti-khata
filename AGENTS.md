@@ -125,6 +125,7 @@ Only on this phone (`localStorage`): `bk-lang, bk-theme, bk-demo, bk-remind, bk-
 |---|---|
 | block times or `blocksFor` | `src/lib/time.js`, `worker/src/logic.js`, `src/lib/reminders.js` (the same rule, written for phone and server; a test compares them) |
 | timer rules | `src/lib/timers.js`, `Timers.java`, the stand-in in `tests/ui.mjs` |
+| anything that repeats (a clock, an animation, a check) | `whileVisible()` in `src/lib/calm.js`, the `bk-still` rules in `src/index.css`: out of sight nothing may run |
 | a call to Android | `src/lib/native.js`, `BhaktiNativePlugin.java`, the stand-in in `tests/ui.mjs` |
 | words on widgets or the notification | `WORDS` in `src/lib/native.js`, `Store.text(...)` in Java |
 | a stored field | `store.js` (restore, demo), `firestore.rules`, `public/privacy.html`, `analysis.js` |

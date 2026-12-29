@@ -29,13 +29,15 @@ As of 26 December 2026. When something is done, move it to `HISTORY.md`.
 10. GitHub warns that `actions/checkout@v4`, `setup-node@v4` and `setup-java@v4` are getting old. Raise them together, in both workflows.
 11. `firestore.rules` and `worker/` need a hand deploy, and nothing shows whether the live ones match this repository.
 12. Feedback and error reports are not removed with an account. The privacy page says so.
+13. Getting up more than 90 minutes before the usual wake time in Profile still counts as yesterday, because the day turns over then (`logicalNow`).
 
 ## Built, but not yet confirmed
 
 - On the owner's phone (26 December 2026): timer notification, widgets, reminders, screen time, Google sign-in, quick settings buttons and the story work.
 - Not confirmed: phones of other makers, Android 13 and older, iPhone, tablets, story music on a real phone, starting a clock from the quick settings
   panel after the app was force-stopped, and all of it over several days.
-- The worker's latest change (one account's error no longer stops the others; AI works without a Gemini key) needs `npx wrangler deploy`.
+- Battery use on a real phone after 3.3.0: measured only in a browser (drawing, timers), not as battery percent.
+- The worker's latest changes (an activity before the wake time begins the day; one account's error no longer stops the others; AI works without a Gemini key) need `npx wrangler deploy`.
 
 ## Ideas, in the order suggested
 

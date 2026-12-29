@@ -8,17 +8,18 @@ import { Sheet, Btn, Chip, Label, inputCls, toast, cx, spring } from './ui.jsx'
 import { Ico } from './icons.jsx'
 import { syncTimerNotes } from '../lib/notify.js'
 import { useT, useLang, usePick } from '../lib/i18n.js'
+import { whileVisible } from '../lib/calm.js'
 import { NATIVE, syncNative, onNativeTaps, nativeTaps, nativeSaved } from '../lib/native.js'
 
-export function useNow(ms = 1000) {
+/** The ticking time of a timer. Only these digits are drawn each second, not the card around them. */
+export function Elapsed({ t, className }) {
   const [now, setNow] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t) }, [ms])
-  return now
+  useEffect(() => whileVisible(() => setNow(Date.now()), 1000), [])
+  return <span className={className}>{fmtElapsed(elapsed(t, now))}</span>
 }
 
 /** Bar above the tab bar listing running timers, visible on every screen. */
 export function TimerBar({ st, profile, saveProfile, onSaved }) {
-  const now = useNow()
   const all = runningTimers(profile)
   // on Today the "Doing now" card already shows that timer
   const onToday = !location.hash || location.hash === '#/' || location.hash.startsWith('#/?')
@@ -31,9 +32,8 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   useEffect(() => {
     if (NATIVE) return // the Android app has its own (below)
     const f = () => syncTimerNotes(timersRef.current || [], t => map[t.act], { enabled: profile?.timerNotes !== false }).catch(() => {})
-    f(); const v = () => document.visibilityState === 'visible' && f()
-    const tick = setInterval(v, 20000)
-    document.addEventListener('visibilitychange', v); return () => { clearInterval(tick); document.removeEventListener('visibilitychange', v) }
+    if (document.visibilityState !== 'visible') f()
+    return whileVisible(f, 20000)
   }, [idsKey, profile?.timerNotes]) // eslint-disable-line react-hooks/exhaustive-deps
   // Android app: save the taps made on the widgets, then show the current timers there
   const lang = useLang()
@@ -41,6 +41,7 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   const live = useRef({}); live.current = { profile, lang }
   const look = JSON.stringify([idsKey, lang, profile?.recentNow, profile?.tagColors, profile?.hiddenActs, profile?.customActs, profile?.timerNotes])
   const catchUp = async () => {
+    st.stayOnline?.()
     try {
       const r = await applyTaps(st, saveProfile, live.current.profile, { list: nativeTaps, saved: nativeSaved })
       if (r?.n) { onSaved?.(); if (r.min) toast(`${fmtDur(r.min)} saved`); if (r.lost) setReason(r.lost) }
@@ -73,7 +74,7 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
   }
   const shown = extra ? timers.filter(t => t.kind === 'lost') : timers
   const quickStop = async t => {
-    if (t.kind === 'lost' || t.date !== today || elapsed(t, now) > 4 * 3600e3) { setStopping(t); return }
+    if (t.kind === 'lost' || t.date !== today || elapsed(t) > 4 * 3600e3) { setStopping(t); return }
     try {
       const m = await stopTimer(st, saveProfile, profile, t.id)
       toast(`${map[t.act]?.label || 'Timer'}: ${fmtDur(m)} added`); onSaved?.()
@@ -101,7 +102,7 @@ export function TimerBar({ st, profile, saveProfile, onSaved }) {
                     <div className="text-[13px] font-medium truncate">{lost ? 'Time lost' : a?.label || 'Timer'}{t.date !== today && <span className="text-white/70"> · since {fmtClock(t.start)} yesterday</span>}</div>
                     <div className="text-[11px] text-white/70">Started {fmtClock(t.start)}</div>
                   </div>
-                  <span className="num text-[17px] font-semibold tabular-nums">{fmtElapsed(elapsed(t, now))}</span>
+                  <Elapsed t={t} className="num text-[17px] font-semibold tabular-nums" />
                   <button onClick={() => quickStop(t)} className="h-9 px-3 rounded-xl bg-white/20 hover:bg-white/30 text-[13px] font-medium inline-flex items-center gap-1.5"><Square size={13} fill="currentColor" />Stop</button>
                 </motion.div>
               )
@@ -179,7 +180,6 @@ function StopSheet({ t, onClose, st, profile, saveProfile, onSaved }) {
 /** Big time-lost stopwatch for Today: one tap to start, one to stop. */
 export function LostStopwatch({ st, profile, saveProfile, totalToday, onSaved }) {
   const tr = useT()
-  const now = useNow()
   const t = runningTimers(profile).find(x => x.kind === 'lost')
   const [stop, setStop] = useState(null)
   return (
@@ -192,7 +192,7 @@ export function LostStopwatch({ st, profile, saveProfile, totalToday, onSaved })
           <span className="block text-[12px] text-white/75">{t ? tr('lost.runningSub', { t: fmtClock(t.start) }) : tr('lost.idleSub')}</span>
         </span>
         <span className="text-right shrink-0">
-          {t ? <span className="num text-[22px] font-semibold">{fmtElapsed(elapsed(t, now))}</span> : <><span className="block text-[11px] text-white/70">Today</span><span className="num text-[17px] font-semibold">{fmtDur(totalToday)}</span></>}
+          {t ? <Elapsed t={t} className="num text-[22px] font-semibold" /> : <><span className="block text-[11px] text-white/70">Today</span><span className="num text-[17px] font-semibold">{fmtDur(totalToday)}</span></>}
         </span>
       </motion.button>
       <StopSheet t={stop} onClose={() => setStop(null)} st={st} profile={profile} saveProfile={saveProfile} onSaved={onSaved} />

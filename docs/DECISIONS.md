@@ -18,6 +18,9 @@
 | Danger zone apart from Sign out | deleting an account must not be one slip away |
 | Suggestions behind a button, with an off switch | the Today page had become crowded |
 | The app speaks professional English by default, with Hindi and Hinglish | the owner's wish; most users are in India |
+| The 24-hour dial keeps its look: thick ring, gold hand, list beside it | the owner compared it with eight other designs on 26 December 2026 and kept it |
+| An activity before the wake time begins the day | whoever logged something was awake; leaving it out lost two hours of japa on 29 December 2026 |
+| The background moves only for 15 seconds after a touch, and not while a timer runs | it drew the screen 60 times a second and emptied the battery |
 | Verses in Sanskrit, meaning in our own words, link to vedabase.io | BBT owns the translations and photographs |
 
 ## Tried and dropped: do not bring back without a new reason
@@ -46,4 +49,5 @@
 | Notepad adds `.txt` to new files | check with `dir` |
 | A phone shows the old website after an update | close it fully and open it again |
 | Live Updates (the clock in Android 16's status bar) refuse custom layouts | it would need a second, plain notification style |
+| A running timer keeps the Android app alive in the background, with everything that repeats in its web page | repeat only through `whileVisible()` in `calm.js`; the server line rests by itself in `store.js` |
 | Android's `shadowOf` in Robolectric fails with compileSdk 37 | use `Shadow.extract` |

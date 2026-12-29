@@ -84,6 +84,19 @@ export function daySegments(day, profile) {
   return { segs, wake: blocks[0]?.start ?? 240, bed: blocks[blocks.length - 1]?.end ?? 1290 }
 }
 
+/** A small moon at midnight and a small sun at noon, inside the ring: which half is night is seen at once. */
+function SunMoon({ c, r, k = 1 }) {
+  return (
+    <g aria-hidden="true">
+      <path transform={`translate(${c - 5.4 * k} ${c - r - 5.4 * k}) scale(${0.45 * k})`} d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="#7482bd" />
+      <g transform={`translate(${c} ${c + r}) scale(${k})`} fill="#c99a2e" stroke="#c99a2e" strokeWidth="1.2" strokeLinecap="round">
+        <circle r="2.5" stroke="none" />
+        {[0, 45, 90, 135, 180, 225, 270, 315].map(d => <path key={d} d="M0 -4.2V-5.4" transform={`rotate(${d})`} />)}
+      </g>
+    </g>
+  )
+}
+
 export function DayDial({ day, profile, isToday, nowMin, size = 210 }) {
   const { segs, wake, bed } = useMemo(() => daySegments(day, profile), [day, profile])
   const c = size / 2, r1 = size / 2 - 14, r0 = r1 - 22
@@ -107,6 +120,7 @@ export function DayDial({ day, profile, isToday, nowMin, size = 210 }) {
           return <text key={h} x={c + rr * Math.cos(a)} y={c + rr * Math.sin(a)} textAnchor="middle" dominantBaseline="middle" fontSize="9" fill="#8a91a8">{['12a', '6a', '12p', '6p'][h / 6]}</text>
         })}
         {Array.from({ length: 24 }, (_, h) => { const a = ang(h * 60); return <line key={h} x1={c + (r0 - 4) * Math.cos(a)} y1={c + (r0 - 4) * Math.sin(a)} x2={c + (r0 - (h % 6 ? 6 : 9)) * Math.cos(a)} y2={c + (r0 - (h % 6 ? 6 : 9)) * Math.sin(a)} stroke="#c7ccdb" strokeWidth="1" /> })}
+        <SunMoon c={c} r={r0 - 17} />
         {isToday && hand != null && (
           <g>
             <line x1={c} y1={c} x2={c + (r1 + 2) * Math.cos(hand)} y2={c + (r1 + 2) * Math.sin(hand)} stroke="#c99a2e" strokeWidth="2" strokeLinecap="round" />
@@ -179,6 +193,7 @@ export function DayDialZoom({ open, onClose, day, profile, isToday, nowMin, onFi
                 ))}
                 {Array.from({ length: 24 }, (_, h) => { const a = ang(h * 60); return <line key={h} x1={c + (r0 - 5) * Math.cos(a)} y1={c + (r0 - 5) * Math.sin(a)} x2={c + (r0 - (h % 6 ? 9 : 14)) * Math.cos(a)} y2={c + (r0 - (h % 6 ? 9 : 14)) * Math.sin(a)} stroke="#c7ccdb" strokeWidth="1.2" /> })}
                 {[0, 3, 6, 9, 12, 15, 18, 21].map(h => { const a = ang(h * 60), rr = r1 + 13; return <text key={h} x={c + rr * Math.cos(a)} y={c + rr * Math.sin(a)} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill="#8a91a8">{h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`}</text> })}
+                <SunMoon c={c} r={r0 - 22} k={size < 280 ? 1 : 1.35} />
                 {isToday && hand != null && (
                   <motion.g initial={{ rotate: -360 }} animate={{ rotate: 0 }} transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1], delay: 0.2 }} style={{ transformOrigin: `${c}px ${c}px` }}>
                     <line x1={c} y1={c} x2={c + (r1 + 4) * Math.cos(hand)} y2={c + (r1 + 4) * Math.sin(hand)} stroke="#c99a2e" strokeWidth="2.5" strokeLinecap="round" />

@@ -26,7 +26,8 @@ export function analyze(daysMap, dates, user, today = null) {
 
   const perDay = dates.map(date => {
     const d = daysMap[date] || {}
-    const blocks = dayBlocks(d, user).map(x => ({ filled: x.filled, acts: x.acts, kinds: x.kinds, q: x.q, neend: x.acts.neend || 0 }))
+    const own = dayBlocks(d, user)
+    const blocks = own.map(x => ({ filled: x.filled, acts: x.acts, kinds: x.kinds, q: x.q, neend: x.acts.neend || 0 }))
     const gaya = d.gaya || []
     const gayaMin = sum(gaya.map(g => g.min))
     const wasteChips = sum(blocks.map(b => b.kinds.waste))
@@ -38,7 +39,7 @@ export function analyze(daysMap, dates, user, today = null) {
       filled: dayFilled(d),
       filledBlocks: blocks.filter(b => b.filled).length,
       bhakti: sum(blocks.map(b => b.kinds.bhakti)), waste: Math.max(wasteChips, gayaMin),
-      wake: toMin(d.wakeAt), slept,
+      wake: toMin(d.wakeAt) == null ? null : own[0].start, slept, // something logged before the wake time corrects it
       rounds: Number(d.japa?.rounds) || 0,
       japaDone, stars: d.japa?.rounds ? japaStars(japaDone) : 0,
       jq: d.japa?.quality || [],

@@ -8,6 +8,7 @@ import { planReminders } from '../src/lib/reminders.js'
 import { analyze } from '../src/lib/analysis.js'
 import { buildStory, storyMonth } from '../src/lib/story.js'
 import { computeEvents, CITIES } from '../src/lib/vcal.js'
+import { withSleep, saveNight, firstActivity } from '../src/lib/sleep.js'
 import { blocksFor as appBlocks, logicalNow } from '../src/lib/time.js'
 import { blocksFor as serverBlocks, planForUser } from '../worker/src/logic.js'
 
@@ -85,9 +86,33 @@ await test('stopping the same timer twice adds nothing', async () => {
   assert.equal(a.days[DAY].gaya.length, 1); assert.equal(a.days[DAY].entries.length, 1)
 })
 
+await test('up at 4, japa from the widget, “I’m up” pressed only at 7: nothing is lost', () => {
+  const japa = d => dayBlocks(d, user).reduce((s, b) => s + (b.acts.japa || 0), 0)
+  const day = { wakeAt: '07:00', entries: [{ id: 'j', act: 'japa', start: 300, end: 420 }] }
+  assert.equal(dayBlocks(day, user)[0].start, 300); assert.equal(japa(day), 120)
+  assert.equal(analyze({ [DAY]: day }, [DAY], user).perDay[0].wake, 300)
+  const right = withSleep(day, user, { wakeAt: '04:00' }) // the real time, given later
+  assert.equal(dayBlocks(right, user)[0].start, 240); assert.equal(japa(right), 120)
+  // no button at all: an activity before the usual time begins the day, a later one leaves the usual time
+  assert.equal(dayBlocks({ entries: [{ id: 'j', act: 'japa', start: 200, end: 230 }] }, user)[0].start, 200)
+  assert.equal(dayBlocks({ entries: [{ id: 'j', act: 'japa', start: 300, end: 330 }] }, user)[0].start, 240)
+  assert.equal(dayBlocks({ wakeAt: '04:00', entries: [{ id: 'n', act: 'neend', start: 200, end: 240 }] }, user)[0].start, 240) // sleeping is not being up
+  assert.equal(firstActivity(null, { timers: { t: { id: 't', start: at(5), date: DAY } } }, DAY), 300)
+})
+await test('Good night, forgotten or too early', async () => {
+  const late = { bedAt: '21:30', entries: [{ id: 'j', act: 'japa', start: 1305, end: 1340 }] }
+  assert.equal(dayBlocks(late, user)[4].end, 1340); assert.equal(dayBlocks(late, user)[4].acts.japa, 35)
+  const forgotten = { bedAt: '21:30', entries: [{ id: 'j', act: 'japa', start: 1260, end: 1700 }] } // a timer left running overnight
+  assert.equal(dayBlocks(forgotten, user)[4].end, 1290)
+  const a = account(); a.days['2026-12-19'] = { japa: { rounds: 16 } }
+  await saveNight(a.st, user, DAY, { sleptAt: '22:10' }); assert.equal(a.days['2026-12-19'].bedAt, '22:10'); assert.equal(a.days['2026-12-19'].japa.rounds, 16)
+  await saveNight(a.st, user, DAY, { bedAt: '21:45' }); assert.equal(a.days['2026-12-21'].sleptAt, '21:45')
+  await saveNight(a.st, user, '2026-12-10', { sleptAt: '22:00' }); assert.equal(a.days['2026-12-09'], undefined) // no empty day is made
+})
+
 /* the same rule is written twice, for the phone and for the server: they must stay the same */
 await test('blocks are the same in the app and on the server', () => {
-  for (const u of [user, { wake: '06:30', bed: '23:00' }, { wake: '02:15', bed: '00:30' }, {}]) for (const day of [null, { wakeAt: '05:10' }, { wakeAt: '04:40', bedAt: '22:15' }])
+  for (const u of [user, { wake: '06:30', bed: '23:00' }, { wake: '02:15', bed: '00:30' }, {}]) for (const day of [null, { wakeAt: '05:10' }, { wakeAt: '04:40', bedAt: '22:15' }, { wakeAt: '07:00', entries: [{ act: 'japa', start: 300, end: 420 }] }, { bedAt: '21:30', entries: [{ act: 'japa', start: 1305, end: 1340 }, { act: 'neend', start: 1400, end: 1500 }] }])
     assert.deepEqual(appBlocks(u, day).map(b => [b.start, b.end]), serverBlocks(u, day).map(b => [b.start, b.end]))
 })
 await test('reminders fall at the same moments on the phone and from the server', () => {
@@ -114,5 +139,5 @@ await test('the month story keeps to what was logged', () => {
   assert.equal(buildStory({}, '2026-12', user, '2026-12-20', x => x.en, 'en').pages[0].id, 'empty')
   assert.equal(storyMonth('2027-01-03'), '2026-12'); assert.equal(storyMonth('2027-01-09'), '2027-01')
 })
-if (n !== 12) { console.error(`expected 12 tests, ran ${n}`); process.exit(1) }
+if (n !== 14) { console.error(`expected 14 tests, ran ${n}`); process.exit(1) }
 console.log(`core logic: ${n} tests passed ✓`)

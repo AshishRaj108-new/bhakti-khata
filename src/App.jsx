@@ -22,6 +22,7 @@ import { watchErrors } from './lib/errors.js'
 import { APP_VERSION } from './lib/version.js'
 import { PICKED_DEMO } from './lib/demo.js'
 import { clearNative } from './lib/native.js'
+import { restScreen } from './lib/calm.js'
 import Today from './pages/Today.jsx'
 // other tabs load on first visit, so the app opens faster; they are fetched quietly in the background too
 const loadAnalysis = () => import('./pages/Analysis.jsx')
@@ -104,6 +105,8 @@ export default function App() {
   // Smooth mode (Profile): fewer moving parts for older phones
   const lite = !!profile?.lite
   useEffect(() => { document.documentElement.classList.toggle('bk-lite', lite) }, [lite])
+  const ticking = Object.keys(profile?.timers || {}).length > 0
+  useEffect(() => restScreen(ticking), [ticking])
   useEffect(() => { registerSW() }, [])
   // fetch the other tabs while the phone is idle, so switching tabs is instant
   useEffect(() => { const t = setTimeout(() => { loadAnalysis(); loadHistory(); loadSettings() }, 2500); return () => clearTimeout(t) }, [])

@@ -129,12 +129,22 @@ async function firebaseImpl() {
   let db
   try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }) }
   catch { db = F.getFirestore(app) }
+  // A minute after the app goes out of sight the line to the server is let go, so the phone's radio can sleep.
+  // Nothing is lost: what is saved meanwhile waits on the phone and is sent when the line is back.
+  let away = null, off = false
+  const line = () => {
+    clearTimeout(away)
+    if (off) { off = false; F.enableNetwork(db).catch(console.error) }
+    if (document.visibilityState !== 'visible') away = setTimeout(() => { off = true; F.disableNetwork(db).catch(console.error) }, 60000)
+  }
+  document.addEventListener('visibilitychange', line)
   const me = () => auth.currentUser?.uid
   const u = uid => F.doc(db, 'users', uid || me())
   const clean = o => JSON.parse(JSON.stringify(o)) // drop undefined
 
   return {
     demo: false, app, auth,
+    stayOnline: line, // a tap on a widget while the app is out of sight: a minute to send it
     onUser: cb => A.onAuthStateChanged(auth, cb),
     signIn: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
     async register(e, p, name) {

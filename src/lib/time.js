@@ -47,13 +47,16 @@ export const fmtDate = s => { const d = parseIso(s); return `${d.getDate()} ${MO
 export const fmtDateLong = s => { const d = parseIso(s); return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}` }
 export const dayShort = s => DAYS[parseIso(s).getDay()]
 
-/** Five blocks of the day, starting at wake time; the last one ends at bed time. */
 /** Five blocks of the day. If the day has its own wake / bed time (logged that day), they win
- *  over the usual times in the profile, so each day's blocks start when you actually got up. */
+ *  over the usual times in the profile, so each day's blocks start when you actually got up.
+ *  Whoever logged something was awake: an activity before the wake time, or begun after the bed time,
+ *  moves that edge of the day, so it is never left out of the count. worker/src/logic.js has the same rule. */
 export function blocksFor(user, day = null) {
-  const w = toMin(day?.wakeAt) ?? toMin(user?.wake || '04:00') ?? 240
+  const awake = (day?.entries || []).filter(e => e.act !== 'neend')
+  const w = Math.min(toMin(day?.wakeAt) ?? toMin(user?.wake || '04:00') ?? 240, ...awake.map(e => e.start))
   let b = toMin(day?.bedAt) ?? toMin(user?.bed || '21:30') ?? 1290
   if (b <= w) b += 1440
+  if (toMin(day?.bedAt) != null) b = Math.min(w + 1440, Math.max(b, ...awake.filter(e => e.start >= b).map(e => e.end)))
   const lastStart = w + 960
   const lastEnd = Math.max(b, lastStart + 60)
   const starts = [w, w + 240, w + 480, w + 720, lastStart]

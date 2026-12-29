@@ -2,14 +2,54 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Minus, Plus, Pencil, X, Check, Trash2, RotateCcw, Play } from 'lucide-react'
 import { KINDS, TRIGGERS, JAPA_QUALITY, japaStars, activitiesFor, DEFAULT_ACTIVITIES, PRABHUPADA, TAG_COLORS, buzz } from '../lib/catalog.js'
-import { fmtDur, toMin, fmtMin, fromMin, logicalMin, nowLogicalMin } from '../lib/time.js'
+import { fmtDur, toMin, fmtMin, fmt12, fromMin, logicalMin, nowLogicalMin } from '../lib/time.js'
 import { dayBlocks, addEntry, removeEntry, placeMinutes, suggestStart, carve, TRIGGER_ACT } from '../lib/ledger.js'
 import { switchNow } from '../lib/timers.js'
 import { Sheet, Btn, Chip, Stepper, Rating, Field, Label, inputCls, cx, Stars, toast, spring, Segmented } from './ui.jsx'
 import { Ico } from './icons.jsx'
-import { useT } from '../lib/i18n.js'
+import { useT, usePick } from '../lib/i18n.js'
 
 const sumVals = o => Object.values(o || {}).reduce((a, b) => a + (b || 0), 0)
+
+/* ------------------------- Getting up and going to bed ------------------------- */
+/** For when the button was forgotten: the real times, given later. `first` is the minute of the day's first activity. */
+export function SleepSheet({ open, onClose, day, profile, first, isToday, nowMin, askNight, onSave }) {
+  const pick = usePick()
+  const usual = profile.wake || '04:00', bed = profile.bed || '21:30'
+  const [v, setV] = useState({})
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    if (!open) return
+    setErr('')
+    setV({ sleptAt: day?.sleptAt || '', wakeAt: day?.wakeAt || (first != null && first < toMin(usual) ? fromMin(first) : usual), bedAt: day?.bedAt || '' })
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const now = isToday ? fromMin(nowMin) : null, w = toMin(v.wakeAt)
+  const save = () => {
+    if (isToday && w != null && w > nowMin) { setErr(pick({ en: 'That time has not come yet.', hi: 'यह समय अभी आया नहीं है।', hg: 'Yeh time abhi aaya nahi hai.' })); return }
+    const p = {}
+    for (const k of ['sleptAt', 'wakeAt', 'bedAt']) if ((v[k] || null) !== (day?.[k] || null)) p[k] = v[k] || null
+    onSave(p)
+  }
+  const field = (k, label, chips) => (
+    <div className="mb-5">
+      <Label>{label}</Label>
+      <input type="time" aria-label={label} className={inputCls} value={v[k] || ''} onChange={e => { setErr(''); setV(x => ({ ...x, [k]: e.target.value })) }} />
+      <div className="flex flex-wrap gap-1.5 mt-2">{chips.map(([t, l]) => <Chip key={l} on={v[k] === t} onClick={() => { setErr(''); setV(x => ({ ...x, [k]: t })) }}>{l} · {fmt12(t)}</Chip>)}</div>
+    </div>
+  )
+  const usually = pick({ en: 'Usual', hi: 'रोज़ का', hg: 'Roz ka' }), just = pick({ en: 'Now', hi: 'अभी', hg: 'Abhi' })
+  return (
+    <Sheet open={open} onClose={onClose} title={pick({ en: 'When did you get up and sleep?', hi: 'कब उठे, कब सोए?', hg: 'Kab uthe, kab soye?' })}
+      subtitle={pick({ en: 'Your blocks are made from the time you got up', hi: 'ब्लॉक आपके उठने के समय से बनते हैं', hg: 'Blocks aapke uthne ke time se bante hain' })}
+      footer={<Btn size="lg" className="w-full" onClick={save}>{pick({ en: 'Save', hi: 'सेव करें', hg: 'Save karo' })}</Btn>}>
+      {field('wakeAt', pick({ en: 'Got up in the morning at', hi: 'सुबह कब उठे', hg: 'Subah kab uthe' }), [[usual, usually], ...(first != null && fromMin(first) !== usual ? [[fromMin(first), pick({ en: 'First activity', hi: 'पहला काम', hg: 'Pehla kaam' })]] : []), ...(now ? [[now, just]] : [])])}
+      {first != null && w != null && w > first && <p className="-mt-2 mb-5 text-[13px] rounded-xl bg-gold-soft border border-[#ecd9a6] p-3">{pick({ en: `Something is already logged from ${fmtMin(first)}, so the day will count from then.`, hi: `${fmtMin(first)} से कुछ लिखा हुआ है, इसलिए दिन वहीं से गिना जाएगा।`, hg: `${fmtMin(first)} se kuch likha hua hai, isliye din wahin se gina jayega.` })}</p>}
+      {field('sleptAt', pick({ en: 'Slept the night before at', hi: 'पिछली रात कब सोए', hg: 'Pichhli raat kab soye' }), [[bed, usually]])}
+      {askNight && field('bedAt', pick({ en: 'Slept this night at', hi: 'इस रात कब सोए', hg: 'Is raat kab soye' }), [[bed, usually], ...(now ? [[now, just]] : [])])}
+      {err && <p role="alert" className="text-[13px] text-bad">{err}</p>}
+    </Sheet>
+  )
+}
 
 /* ------------------------- One 4-hour block ------------------------- */
 /** Minutes field that can be cleared and retyped without the tag disappearing. */
@@ -22,7 +62,7 @@ export function MinInput({ value, onCommit, className, label }) {
 
 const SRC = { timer: 'Timer', range: 'From–to', japa: 'Japa log', lecture: 'Lecture log', gaya: 'Time lost' }
 
-export function BlockSheet({ open, onClose, index, day, onChange, profile, saveProfile, st }) {
+export function BlockSheet({ open, onClose, index, day, onChange, onSleep, profile, saveProfile, st }) {
   const tr = useT()
   const [q, setQ] = useState(null)
   const [note, setNote] = useState('')
@@ -109,7 +149,7 @@ export function BlockSheet({ open, onClose, index, day, onChange, profile, saveP
     await onChange({ ...(day || {}), blocks })
     onClose()
   }
-  const setSleep = async (k, v) => onChange({ ...(day || {}), [k]: v || null })
+  const setSleep = (k, v) => { if ((v || null) !== (day?.[k] || null)) onSleep({ [k]: v || null }) }
   const full = index < 4 && b.free <= 0
   const rangeMin = (() => { const s0 = logicalMin(from, profile), e0 = logicalMin(to, profile); return s0 != null && e0 != null ? (e0 <= s0 ? e0 + 1440 : e0) - s0 : 0 })()
 

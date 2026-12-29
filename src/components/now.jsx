@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Square, Sparkles, Mic, MicOff, Check, AlertTriangle } from 'lucide-react'
 import { activitiesFor, KINDS, buzz } from '../lib/catalog.js'
-import { nowTimer, switchNow, runningTimers, elapsed, fmtElapsed } from '../lib/timers.js'
+import { nowTimer, switchNow, runningTimers } from '../lib/timers.js'
 import { fmtClock, fmtDur, fmtMin } from '../lib/time.js'
 import { generateReview } from '../lib/ai.js'
 import { fillPrompt, parseFill, applyFill } from '../lib/aifill.js'
 import { overlaps } from '../lib/ledger.js'
 import { Card, Sheet, Btn, cx, toast, spring, inputCls } from './ui.jsx'
 import { Ico } from './icons.jsx'
-import { useNow } from './timers.jsx'
+import { Elapsed } from './timers.jsx'
 import { useT } from '../lib/i18n.js'
 import { NATIVE, listenNative } from '../lib/native.js'
 
@@ -19,7 +19,6 @@ import { NATIVE, listenNative } from '../lib/native.js'
  */
 export function NowCard({ st, profile, saveProfile, onSaved }) {
   const t = useT()
-  const now = useNow()
   const { visible, map } = useMemo(() => activitiesFor(profile), [profile])
   const cur = nowTimer(profile)
   const [busy, setBusy] = useState(false)
@@ -60,7 +59,7 @@ export function NowCard({ st, profile, saveProfile, onSaved }) {
               <div className="text-[16px] font-semibold truncate">{a?.label || 'Activity'}</div>
               <div className="text-[12px] text-mut">{t('now.since', { t: fmtClock(cur.start) })}</div>
             </div>
-            <span className="num text-[22px] font-semibold tabular-nums">{fmtElapsed(elapsed(cur, now))}</span>
+            <Elapsed t={cur} className="num text-[22px] font-semibold tabular-nums" />
             <button disabled={busy} onClick={() => tap(null)} aria-label="Stop" className="w-10 h-10 rounded-xl bg-ink/5 hover:bg-ink/10 grid place-items-center"><Square size={15} fill="currentColor" /></button>
           </motion.div>
         ) : (

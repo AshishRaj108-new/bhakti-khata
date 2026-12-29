@@ -1,29 +1,31 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil, Play, Moon, Smartphone, Flower2, CalendarHeart } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, Timer, Plus, X, MoonStar, Sparkles, ArrowUpRight, Sunrise, Headphones, Pencil, Play, Moon, Smartphone, Clock, Flower2, CalendarHeart } from 'lucide-react'
 import { japaPace, KINDS, TRIG, verseOfDay, japaStars, activitiesFor } from '../lib/catalog.js'
-import { blocksFor, currentBlock, logicalNow, addDays, fmtDateLong, fmtDate, fmtDur, fmt12, toMin, daysBetween } from '../lib/time.js'
+import { blocksFor, currentBlock, logicalNow, addDays, fmtDateLong, fmtDate, fmtDur, fmt12, fmtMin, fromMin, toMin, daysBetween } from '../lib/time.js'
 import { fmtLocalTime, FEST_KIND } from '../lib/vcal.js'
 import { dayName } from '../lib/analysis.js'
 import { Card, Btn, cx, toast, Stars, SectionTitle, CountUp, ease, spring } from '../components/ui.jsx'
-import { BlockSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet } from '../components/sheets.jsx'
+import { BlockSheet, SleepSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet } from '../components/sheets.jsx'
 import { LostStopwatch, StartTimerSheet } from '../components/timers.jsx'
 import { ScreenSheet } from '../components/screen.jsx'
 import { NowCard, AiFillSheet } from '../components/now.jsx'
 import { TodoCard } from '../components/todos.jsx'
-import { dayBlocks, removeEntry, trimTyped } from '../lib/ledger.js'
+import { dayBlocks, removeEntry } from '../lib/ledger.js'
+import { firstActivity, withSleep, saveNight } from '../lib/sleep.js'
 import { runningTimers, nowTimer } from '../lib/timers.js'
 import { DayDial, DayDialZoom, MalaRing, skyFor } from '../components/daydial.jsx'
 import { ReportSheet } from '../components/report.jsx'
 import { SplitText, Reveal, ScrollFill, Parallax, GlassPill, celebrate } from '../components/fx.jsx'
 import { Photo } from '../components/Photo.jsx'
 import { Ico, Feather } from '../components/icons.jsx'
-import { useT, useLang } from '../lib/i18n.js'
+import { useT, useLang, usePick } from '../lib/i18n.js'
+import { whileVisible } from '../lib/calm.js'
 
 const sum = a => a.reduce((x, y) => x + (y || 0), 0)
 
 export default function Today({ st, profile, saveProfile, photo, avatar, date, setDate, intent, clearIntent, go, cal, reloadKey }) {
-  const t = useT()
+  const t = useT(), pick = usePick()
   const [day, setDay] = useState(null)
   const [loading, setLoading] = useState(true)
   const [dialOpen, setDialOpen] = useState(false)
@@ -50,6 +52,14 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
     return () => { live = false; unsub?.() }
   }, [st, date, reloadKey])
 
+  // the clock on this page moves on each minute, and in the morning an app left open overnight turns to the new day
+  const [, minute] = useState(0), seen = useRef(ln.date), shown = useRef({}); shown.current = { date, sheet, profile }
+  useEffect(() => whileVisible(() => {
+    const { date: d, sheet: s, profile: p } = shown.current, today = logicalNow(p).date
+    if (today !== seen.current && !s) { if (d === seen.current) setDate(today); seen.current = today }
+    minute(x => x + 1)
+  }, 60000), []) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!intent || loading) return
     if (intent.block != null && bl[intent.block]) setSheet({ type: 'block', index: intent.block })
@@ -63,16 +73,21 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
     setDay(patch)
     try { await st.saveDay(date, patch) } catch (e) { console.error(e); toast('Could not save. Check your connection.') }
   }
+  // wake and bed times, from the buttons or given later; the same night is kept right in the day beside it
+  const setSleep = async p => {
+    if (!Object.keys(p).length) return
+    await persist(withSleep(day, profile, p))
+    await saveNight(st, profile, date, p).catch(console.error)
+  }
+  const clock = () => fromMin(logicalNow(profile).mins), first = firstActivity(day, profile, date), usualWake = toMin(profile.wake) ?? 240
   const wakeUp = async () => {
-    const n = new Date(), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+    const hm = clock()
     const y = await st.getDay(addDays(date, -1)).catch(() => null)
     await persist({ ...(day || {}), wakeAt: hm, sleptAt: day?.sleptAt || y?.bedAt || null })
-    toast(`Good morning! Your blocks now start at ${fmt12(hm)}`)
+    toast(pick({ en: `Good morning! Your blocks start at ${fmt12(hm)}`, hi: `सुप्रभात! आपके ब्लॉक ${fmt12(hm)} से शुरू हैं`, hg: `Good morning! Blocks ${fmt12(hm)} se shuru hain` }))
   }
   const goodNight = async () => {
-    const n = new Date(), hm = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
-    await persist(trimTyped({ ...(day || {}), bedAt: hm }, profile))
-    try { const t = addDays(date, 1); const nd = (await st.getDay(t)) || {}; await st.saveDay(t, { ...nd, sleptAt: hm }) } catch {}
+    await setSleep({ bedAt: clock() })
     if (runningTimers(profile).length) toast('Good night. A timer is still running: stop it below.')
     else celebrate('Day complete', `${fmtDur(bhakti)} of devotion today. Good night.`)
   }
@@ -114,9 +129,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
       {/* Hero */}
       <header style={{ background: sky.bg, transition: 'background 1.2s ease' }} className="relative overflow-hidden text-white px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-16 rounded-b-[2rem]">
         <Parallax speed={0.35} className="absolute -right-8 top-14 w-32 pointer-events-none"><motion.div className="opacity-90" initial={{ rotate: 18, y: -20, opacity: 0 }} animate={{ rotate: 12, y: 0, opacity: 0.9 }} transition={{ duration: 1.2, ease }}>
-          <motion.div animate={{ rotate: [0, 3, 0, -2, 0] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }} style={{ transformOrigin: '50% 100%' }}>
-            <Feather className="w-full h-auto" />
-          </motion.div>
+          <div className="bk-sway"><Feather className="w-full h-auto" /></div>
         </motion.div></Parallax>
         <Parallax speed={0.15} className="absolute inset-0 pointer-events-none"><div className="absolute inset-0 opacity-60" style={{ backgroundImage: 'radial-gradient(circle at 20% 80%, rgba(201,154,46,.18) 0 1px, transparent 2px), radial-gradient(circle at 70% 30%, rgba(255,255,255,.12) 0 1px, transparent 2px)', backgroundSize: '38px 38px, 53px 53px' }} /></Parallax>
         <div className="relative flex items-center justify-between">
@@ -204,12 +217,24 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         {isToday && (
           <div className="mt-3" data-tour="lost"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
         )}
-        {isToday && !loading && ((!day?.wakeAt && ln.mins < (toMin(profile.wake || '04:00') ?? 240) + 360) || (day?.wakeAt && !day?.bedAt && cur >= 3)) && (
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3">
-            {!day?.wakeAt
-              ? <Btn kind="gold" size="lg" className="w-full" onClick={wakeUp}><Sunrise size={17} />{t('today.imUp')}</Btn>
-              : <Btn kind="primary" size="lg" className="w-full" onClick={goodNight}><Moon size={17} />{t('today.goodNight', { t: fmt12(`${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`) })}</Btn>}
-          </motion.div>
+        {isToday && !loading && !day?.wakeAt && (first == null && ln.mins < usualWake + 360
+          ? <div className="mt-3 grid grid-cols-2 gap-2">
+              <Btn kind="gold" size="lg" className="!px-2 !text-[14px] whitespace-nowrap" onClick={wakeUp}><Sunrise size={17} />{t('today.imUp')}</Btn>
+              <Btn kind="secondary" size="lg" className="!px-2 !text-[14px] whitespace-nowrap" onClick={() => setSheet({ type: 'sleep' })}><Clock size={16} />{t('today.upEarlier')}</Btn>
+            </div>
+          : <AskTime icon={Sunrise} onClick={() => setSheet({ type: 'sleep' })} title={pick({ en: 'When did you get up today?', hi: 'आज कब उठे थे?', hg: 'Aaj kab uthe the?' })}
+              sub={first != null
+                ? pick({ en: `Your day has begun: first activity at ${fmtMin(first)}. Tap to give the time.`, hi: `दिन शुरू हो चुका है: पहला काम ${fmtMin(first)} पर। समय डालने के लिए दबाएँ।`, hg: `Din shuru ho chuka hai: pehla kaam ${fmtMin(first)} par. Time daalne ke liye dabao.` })
+                : pick({ en: `Until then your usual ${fmt12(profile.wake || '04:00')} is used.`, hi: `तब तक रोज़ का ${fmt12(profile.wake || '04:00')} माना गया है।`, hg: `Tab tak roz ka ${fmt12(profile.wake || '04:00')} maana gaya hai.` })} />)}
+        {isToday && !loading && day?.wakeAt && !day.sleptAt && ln.mins < usualWake + 360 && (
+          <AskTime icon={Moon} onClick={() => setSheet({ type: 'sleep' })} title={pick({ en: 'When did you sleep last night?', hi: 'रात को कब सोए थे?', hg: 'Raat ko kab soye the?' })}
+            sub={pick({ en: 'Good night was not pressed. Tap to give the time.', hi: '“शुभ रात्रि” नहीं दबा था। समय डालने के लिए दबाएँ।', hg: '“Good night” nahi daba tha. Time daalne ke liye dabao.' })} />
+        )}
+        {isToday && !loading && !day?.bedAt && cur >= 3 && (
+          <div className="mt-3 flex gap-2">
+            <Btn kind="primary" size="lg" className="flex-1 !px-2" onClick={goodNight}><Moon size={17} />{t('today.goodNight', { t: fmt12(clock()) })}</Btn>
+            <Btn kind="secondary" size="lg" className="!px-3.5" aria-label={pick({ en: 'Another time', hi: 'दूसरा समय', hg: 'Doosra time' })} onClick={() => setSheet({ type: 'sleep' })}><Clock size={17} /></Btn>
+          </div>
         )}
 
         {/* jump to a section, so the long page needs less scrolling */}
@@ -221,7 +246,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         </div>
         {/* Blocks */}
         <div id="sec-blocks" className="scroll-mt-4" />
-        <SectionTitle sub={day?.wakeAt ? t('today.fromWake', { t: fmt12(day.wakeAt) }) : t('today.fromUsual', { t: fmt12(profile.wake || '04:00') })} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />{t('today.aiFill')}</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />{t('today.timer')}</Btn></div>}>{t('today.blocks')} <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
+        <SectionTitle sub={<button className="inline-flex items-center gap-1 text-left" onClick={() => setSheet({ type: 'sleep' })}>{day?.wakeAt || blocks[0].start < usualWake ? t('today.fromWake', { t: fmtMin(blocks[0].start) }) : t('today.fromUsual', { t: fmt12(profile.wake || '04:00') })}<Pencil size={11} className="shrink-0" /></button>} right={<div className="flex gap-1.5 shrink-0 whitespace-nowrap"><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'aifill' })}><Sparkles size={13} />{t('today.aiFill')}</Btn><Btn kind="secondary" size="sm" onClick={() => setSheet({ type: 'timer' })}><Play size={13} />{t('today.timer')}</Btn></div>}>{t('today.blocks')} <span className="text-xs text-mut font-normal num ml-1">{done}/5</span></SectionTitle>
         <Card data-tour="blocks" className="divide-y divide-line overflow-hidden">
           {blocks.map((b, i) => (
             <motion.button key={b.i} initial={{ opacity: 0, x: -8 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.35, ease }}
@@ -350,7 +375,8 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
 
       </div>
 
-      <BlockSheet st={st} open={sheet?.type === 'block'} index={sheet?.index} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onChange={persist} />
+      <BlockSheet st={st} open={sheet?.type === 'block'} index={sheet?.index} day={day} profile={profile} saveProfile={saveProfile} onClose={() => setSheet(null)} onChange={persist} onSleep={setSleep} />
+      <SleepSheet open={sheet?.type === 'sleep'} day={day} profile={profile} first={first} isToday={isToday} nowMin={ln.mins} askNight={!isToday || !!day?.bedAt || cur >= 3} onClose={() => setSheet(null)} onSave={p => { setSheet(null); setSleep(p).then(() => toast(pick({ en: 'Saved', hi: 'सेव हो गया', hg: 'Save ho gaya' }))) }} />
       <JapaSheet open={sheet?.type === 'japa'} day={day} target={target} profile={profile} onClose={() => setSheet(null)} onSave={save} />
       <GayaSheet open={sheet?.type === 'gaya'} day={day} profile={profile} blockI={Math.max(0, Math.min(4, cur))} onClose={() => setSheet(null)} onSave={save} />
       <LectureSheet open={sheet?.type === 'lecture'} editIndex={sheet?.index ?? null} day={day} profile={profile} speakers={profile.speakers || []} onClose={() => setSheet(null)} onSave={save} />
@@ -359,6 +385,17 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
       <ScreenSheet open={sheet?.type === 'screen'} day={day} date={date} st={st} onClose={() => setSheet(null)} onSave={save} />
       <DiarySheet open={sheet?.type === 'diary'} day={day} onClose={() => setSheet(null)} onSave={save} />
     </div>
+  )
+}
+
+/** A quiet line that asks for a time nobody pressed a button for. */
+function AskTime({ icon: I, title, sub, onClick }) {
+  return (
+    <button onClick={onClick} className="mt-3 w-full flex items-center gap-3 rounded-2xl border border-[#ecd9a6] bg-gold-soft/70 px-3.5 py-3 text-left">
+      <I size={19} className="text-gold shrink-0" />
+      <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold">{title}</span><span className="block text-[12px] text-ink2 mt-0.5">{sub}</span></span>
+      <ChevronRight size={16} className="text-gold shrink-0" />
+    </button>
   )
 }
 

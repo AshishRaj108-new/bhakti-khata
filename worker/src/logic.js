@@ -9,9 +9,11 @@ const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d
 
 /** Same block layout as the app (src/lib/time.js). */
 export function blocksFor(user, day = null) {
-  const w = toMin(day?.wakeAt) ?? toMin(user.wake || '04:00') ?? 240
+  const awake = (day?.entries || []).filter(e => e.act !== 'neend')
+  const w = Math.min(toMin(day?.wakeAt) ?? toMin(user.wake || '04:00') ?? 240, ...awake.map(e => e.start))
   let b = toMin(day?.bedAt) ?? toMin(user.bed || '21:30') ?? 1290
   if (b <= w) b += 1440
+  if (toMin(day?.bedAt) != null) b = Math.min(w + 1440, Math.max(b, ...awake.filter(e => e.start >= b).map(e => e.end)))
   const lastStart = w + 960
   const lastEnd = Math.max(b, lastStart + 60)
   return [w, w + 240, w + 480, w + 720, lastStart].map((s, i) => {

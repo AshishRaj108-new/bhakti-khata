@@ -11,7 +11,8 @@ Java files are in `android/app/src/main/java/app/web/bhakti_khata/`.
 | Doing now: one tap on a tag starts its clock; another tag switches | Today | `now.jsx`, `timers.js`, `timers.jsx` | ✓ | ✓ |
 | Time-lost stopwatch with a reason | Today | `timers.jsx`, `timers.js`, `sheets.jsx` | ✓ | ✓ |
 | Fix-it card when several clocks ran at once | Today | `timers.jsx` | ✓ | ✓ |
-| Good night and I'm up: the day's own bed and wake time | Today | `Today.jsx`, `ledger.js` | ✓ | ✓ |
+| Good night and I'm up: the day's own bed and wake time, also given later or for a past day; an earlier activity begins the day by itself | Today | `Today.jsx`, `SleepSheet` in `sheets.jsx`, `sleep.js`, `blocksFor` in `time.js` | ✓ | ✓ |
+| Saves the battery: nothing ticks out of sight, the background rests | everywhere | `calm.js`, `store.js`, `index.css` | ✓ | ✓ |
 | Japa: rounds, finish time in stars, quality, mala ring | Today | `sheets.jsx`, `daydial.jsx`, `catalog.js` | ✓ | ✓ |
 | Japa check: minutes per round after a japa clock | after stopping Japa | `japacheck.jsx`, `catalog.js` | ✓ | ✓ |
 | Lectures: speaker, title, minutes, key learning | Today | `sheets.jsx` | ✓ | ✓ |
@@ -26,7 +27,7 @@ Java files are in `android/app/src/main/java/app/web/bhakti_khata/`.
 
 | Feature | Where | Files | Web | App |
 |---|---|---|---|---|
-| 24-hour dial: zoom, spin, details, unlogged time | Today → Your day | `daydial.jsx` | ✓ | ✓ |
+| 24-hour dial: zoom, spin, details, unlogged time, a small moon at midnight and sun at noon | Today → Your day | `daydial.jsx` | ✓ | ✓ |
 | Analysis by fortnight, month and all time; anchor block, triggers, findings with a next step | Analysis | `Analysis.jsx`, `analysis.js`, `charts.jsx` | ✓ | ✓ |
 | AI review, free or by copy and paste; saved, and used by the next one | Analysis | `Analysis.jsx`, `ai.js`, `worker/src/index.js` | ✓ | ✓ |
 | Resolutions for the next fortnight | Analysis → Fortnight | `Analysis.jsx` | ✓ | ✓ |

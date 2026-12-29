@@ -51,6 +51,12 @@
   html.bk-printing #bk-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { margin: 12mm; }
 }
+/* the feather in the header, and everything that moves by itself: at rest it costs no battery (src/lib/calm.js) */
+@keyframes bk-sway { 0%, 50%, 100% { transform: rotate(0) } 25% { transform: rotate(3deg) } 75% { transform: rotate(-2deg) } }
+.bk-sway { animation: bk-sway 9s ease-in-out infinite; transform-origin: 50% 100%; }
+.bk-lite .bk-sway { animation: none; }
+.bk-still .bk-bg *, .bk-still .bk-sway { animation-play-state: paused !important; }
+.bk-still .animate-ping, .bk-still .animate-pulse { animation: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ───────── Dark mode: night-blue surfaces, same Kṛṣṇa palette ───────── */
