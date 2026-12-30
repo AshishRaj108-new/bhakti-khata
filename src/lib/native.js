@@ -21,7 +21,7 @@ export async function syncNative(profile, lang) {
   if (!N) return true
   const { visible, map } = activitiesFor(profile)
   const recent = (profile.recentNow || []).map(id => map[id]).filter(a => a && visible.includes(a))
-  const tags = [...recent, ...visible.filter(a => a.kind !== 'waste' && !recent.includes(a))].slice(0, 12) // the first six also fill the widget when it is stretched
+  const tags = [...recent, ...visible.filter(a => !recent.includes(a))] // all of them, in the order of the "Doing now" card; the widget and its list scroll
   const w = WORDS[lang] || WORDS.en
   const timers = Object.values(profile.timers || {}).map(t => t.kind === 'lost'
     ? { id: t.id, kind: 'lost', act: '', start: t.start, label: w.lost, color: '#e0445a' }

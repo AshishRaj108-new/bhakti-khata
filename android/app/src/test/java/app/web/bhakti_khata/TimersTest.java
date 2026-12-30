@@ -41,7 +41,9 @@ public class TimersTest {
     @Before
     public void account() throws Exception {
         JSONArray tags = new JSONArray();
-        String[][] t = { { "japa", "Japa", "#0e8a83" }, { "shravan", "Hearing", "#0e8a83" }, { "pathan", "Reading", "#0e8a83" }, { "seva", "Service", "#0e8a83" }, { "padhai", "Study / Classes", "#4967cf" }, { "kaam", "Work", "#4967cf" } };
+        String[][] t = { { "japa", "Japa", "#0e8a83" }, { "shravan", "Hearing", "#0e8a83" }, { "pathan", "Reading", "#0e8a83" }, { "seva", "Service", "#0e8a83" }, { "padhai", "Study / Classes", "#4967cf" }, { "kaam", "Work", "#4967cf" },
+            { "kirtan", "Kirtan / Ārati", "#0e8a83" }, { "darshan", "Temple", "#0e8a83" }, { "ghar", "Household", "#4967cf" }, { "travel", "Commute", "#4967cf" }, { "prasad", "Meals", "#9aa3b5" }, { "snan", "Bath / Getting ready", "#9aa3b5" }, { "vyayam", "Exercise", "#9aa3b5" },
+            { "neend", "Sleep / Nap", "#9aa3b5" }, { "aaram", "Rest", "#9aa3b5" }, { "phone", "Phone / Social media", "#e0445a" }, { "gossip", "Idle talk", "#e0445a" }, { "tv", "TV / Streaming", "#e0445a" }, { "own1", "Gau seva", "#c99a2e" } };
         for (String[] x : t) tags.put(new JSONObject().put("id", x[0]).put("label", x[1]).put("color", x[2]));
         Store.prefs(c).edit().putBoolean("ready", true).putString("tags", tags.toString()).putString("text", "{\"lost\":\"Time ja raha hai\",\"lostRunning\":\"Time ja raha hai\",\"lostIdle\":\"Kisi cheez ne dhyan kheench liya\",\"since\":\"{t} se\",\"stopSave\":\"Band karke save\",\"askStop\":\"Timer band karun?\",\"save\":\"Save karo\",\"discard\":\"Bina save\",\"keep\":\"Chalne do\",\"ask\":\"Abhi kya kar rahe ho?\"}").commit();
     }
@@ -149,12 +151,31 @@ public class TimersTest {
         assertEquals("Japa", ((TextView) now.findViewById(R.id.title)).getText().toString());
         assertEquals(View.VISIBLE, lost.findViewById(R.id.clock).getVisibility());
         int before = Store.queue(c).length();
-        now.findViewById(R.id.t2).performClick(); // Reading
+        android.widget.GridView list = now.findViewById(R.id.tags);
+        assertEquals(Store.tags(c).length(), list.getAdapter().getCount()); // every tag, not only the first six
+        assertTrue(list.canScrollVertically(1));
+        View reading = list.getChildAt(2);
+        assertEquals("Reading", ((TextView) reading.findViewById(R.id.title)).getText().toString());
+        list.performItemClick(reading, 2, 2);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         android.content.Intent sent = ((ShadowApplication) Shadow.extract(c)).getBroadcastIntents().get(0);
         new TimerReceiver().onReceive(c, sent);
         assertEquals("pathan", Store.find(c, false).getString("act"));
         assertEquals(before + 1, Store.queue(c).length());
+        // the last tag, after scrolling down in a widget of the same size
+        list.setSelection(18); size(now, now.getWidth(), now.getHeight()); show("now-scrolled", now);
+        assertEquals("Gau seva", ((TextView) list.getChildAt(list.getChildCount() - 1).findViewById(R.id.title)).getText().toString());
+    }
+
+    @Test
+    public void olderPhonesGetTheSameTags() {
+        android.widget.RemoteViewsService.RemoteViewsFactory f = new TagList() { @Override public Context getApplicationContext() { return c; } }.onGetViewFactory(new Intent());
+        f.onDataSetChanged();
+        assertEquals(19, f.getCount());
+        assertEquals("Gau seva", ((TextView) f.getViewAt(18).apply(c, new FrameLayout(c)).findViewById(R.id.title)).getText().toString());
+        Store.prefs(c).edit().putBoolean("ready", false).commit();
+        f.onDataSetChanged();
+        assertEquals(0, f.getCount()); // signed out
     }
 
     @Test
@@ -168,12 +189,17 @@ public class TimersTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi") // the size of an ordinary phone
     public void iconWidgetsAndTheList() throws Exception {
         java.nio.file.Files.copy(getClass().getResourceAsStream("/japa.png"), Store.iconFile(c, "japa").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         draw("icon-lost", LostWidget.icon(c), 76, 92); draw("icon-now", NowWidget.icon(c), 76, 92);
         PickActivity idle = Robolectric.buildActivity(PickActivity.class).setup().get();
         save("pick-idle", idle.findViewById(R.id.root));
         android.view.ViewGroup rows = idle.findViewById(R.id.row);
+        assertEquals(7, rows.getChildCount()); // all 19, three in a row
+        View window = idle.findViewById(R.id.tags);
+        assertTrue(window.canScrollVertically(1));
+        assertTrue(window.getHeight() < rows.getChildAt(0).getHeight() * 5); // no larger than before
         ((android.view.ViewGroup) rows.getChildAt(0)).getChildAt(0).performClick(); // Japa
         assertTrue(idle.isFinishing());
         assertEquals("japa", Store.find(c, false).getString("act"));
@@ -236,13 +262,19 @@ public class TimersTest {
 
     /** Pictures of the widgets, in app/build/widgets */
     private View draw(String name, RemoteViews r, int w, int h) throws Exception {
-        View v = r.apply(c, new FrameLayout(c));
+        View v = r.apply(c, new android.appwidget.AppWidgetHostView(c)); // Android fills scrolling lists only inside a widget
         float d = c.getResources().getDisplayMetrics().density;
         int pw = Math.round(w * d), ph = Math.round(h * d);
-        v.measure(View.MeasureSpec.makeMeasureSpec(pw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(ph, View.MeasureSpec.EXACTLY)); v.layout(0, 0, pw, ph);
-        Bitmap b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));
+        size(v, pw, ph);
+        show(name, v);
+        return v;
+    }
+
+    private static void size(View v, int w, int h) { v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h); }
+
+    private void show(String name, View v) throws Exception {
+        Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));
         File out = new File("build/widgets/" + name + ".png"); out.getParentFile().mkdirs();
         try (FileOutputStream o = new FileOutputStream(out)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
-        return v;
     }
 }

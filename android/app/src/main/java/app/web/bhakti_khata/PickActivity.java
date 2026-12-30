@@ -105,8 +105,17 @@ public class PickActivity extends Activity {
         }
         for (int i = tags.length(); row != null && i % 3 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.tags);
         scroll.addView(rows);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2); sp.topMargin = dp(10);
+        // the window stays as large as four rows; a part of the fifth shows that there is more to scroll to
+        int height = -2, inside = Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(32)) - dp(32);
+        if (rows.getChildCount() > 4) {
+            rows.measure(View.MeasureSpec.makeMeasureSpec(inside, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+            height = Math.min(Math.round(rows.getChildAt(0).getMeasuredHeight() * 4.4f), getResources().getDisplayMetrics().heightPixels - dp(240));
+            scroll.setScrollbarFadingEnabled(false); scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY); scroll.setPadding(0, 0, dp(5), 0);
+            scroll.setVerticalFadingEdgeEnabled(true); scroll.setFadingEdgeLength(dp(20));
+        }
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, height); sp.topMargin = dp(10);
         card.addView(scroll, sp);
 
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(32)), -2, Gravity.CENTER);

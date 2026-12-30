@@ -45,7 +45,7 @@ Java files are in `android/app/src/main/java/app/web/bhakti_khata/`.
 | The same reminders planned on the phone, without internet; 30-minute snooze; test button | Profile → Reminders | `reminders.js`, `Reminders.java`, `nativeextras.jsx` | – | ✓ |
 | Ordinary notification for a running clock; comes back when swiped | by itself | `notify.js`, `public/sw.js` | ✓ | – |
 | Clock-style notification with the tag's icon; a swipe asks Save, Discard or Keep running | by itself | `Notes.java`, `TimerService.java`, `TimerReceiver.java`, `Timers.java` | – | ✓ |
-| Two home-screen widgets the size of an app icon, larger when stretched; a list of tags over the home screen | Profile → Reminders | `LostWidget.java`, `NowWidget.java`, `PickActivity.java`, `Store.java` | – | ✓ |
+| Two home-screen widgets the size of an app icon, larger when stretched; every tag to choose from, scrolling inside the same size | Profile → Reminders | `LostWidget.java`, `NowWidget.java`, `TagList.java`, `PickActivity.java`, `Store.java` | – | ✓ |
 | Two buttons in the quick settings panel | Profile → Reminders | `Tiles.java` | – | ✓ |
 | Shortcuts on a long press of the icon | home screen | `public/manifest.webmanifest`, `App.jsx` | ✓ | – |
 | News of a newer test APK | by itself | `nativeextras.jsx`, `native.js` | – | ✓ |

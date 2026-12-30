@@ -42,7 +42,7 @@ const android = () => {
     remind: o => { window.__rem = o.list }, testReminder: () => {}, opened: () => { const r = window.__opened; window.__opened = null; return r ? { reminder: r } : {} },
     info: () => ({ app: 'app.web.bhakti_khata.beta', notifications: true, usage: window.__usage }), openSettings: o => { window.__log.push('settings:' + o.which); window.__usage = true },
     screenTime: () => (window.__usage ? { allowed: true, total: 95, apps: [{ name: 'YouTube', min: 60 }] } : { allowed: false }), listen: () => ({ text: '5 se 7 japa' }),
-    sync: o => { if (get('queue').length) return { waiting: true }; put('timers', o.timers); return { waiting: false } }, commands: () => ({ list: get('queue') }),
+    sync: o => { if (get('queue').length) return { waiting: true }; window.__tags = o.tags.map(t => t.label); put('timers', o.timers); return { waiting: false } }, commands: () => ({ list: get('queue') }),
     ack: o => put('queue', get('queue').filter(c => !o.ids.includes(c.cid))), askNotifications: () => ({ granted: true }), addWidget: () => ({ ok: true }), addTile: o => { window.__log.push('tile:' + o.which); return { result: 'added' } },
     share: o => { window.__log.push('share:' + o.name) }, print: () => {},
   }
@@ -146,6 +146,12 @@ await test('Android: screen time is read only after a yes, and stops at a no', {
   await go('settings/reminders'); await button(/^Screen time apne aap/).click(); await w(700); assert.deepEqual(await page.evaluate(() => window.__log), [], 'settings opened before the explanation')
   await dialog.getByRole('button', { name: 'Haan, chalu karo' }).click(); await w(600); await look(); await w(1000); assert.equal(await saved(), 2)
   await button(/^Screen time apne aap/).click(); await w(700); await dialog.getByRole('button', { name: 'Band karo' }).click(); await w(500); assert.equal(await page.evaluate(() => localStorage.getItem('bk-screen-ok')), null)
+})
+await test('Android: the widget offers every tag of the app, the last used first', { days: 0, scripts: [android] }, async ({ page, w }) => {
+  const inApp = () => page.locator('[data-tour=now] .no-scrollbar button').allInnerTexts(), sent = () => page.evaluate(() => window.__tags)
+  assert.ok((await sent()).length > 15); assert.deepEqual(await sent(), await inApp())
+  await page.locator('[data-tour=now]').getByRole('button', { name: 'Rest' }).click(); await w(900)
+  assert.equal((await sent())[0], 'Rest'); assert.deepEqual(await sent(), await inApp())
 })
 await test('Android: reminders are planned, and switched off', { days: 0, scripts: [android] }, async ({ page, w, go }) => {
   await go('settings/reminders'); const count = () => page.evaluate(() => window.__rem.length), sw = page.getByRole('switch', { name: 'Block reminders' })
