@@ -117,7 +117,7 @@ Website reminders and free AI:  worker/  (Cloudflare, every 15 minutes)
 customActs, hiddenActs, tagColors, recentNow, routine, speakers, quotes, timers, timerNotes, todoSuggest, mentorEmail, notify, fcmTokens,
 snoozeKey, snooze, notified, tzOffset, aiUsage, onboarded, guideSeen, seenVersion`.
 `days/{YYYY-MM-DD}`: `wakeAt, sleptAt, bedAt, blocks, entries, japa, gaya` (time lost)`, lectures, todos, screen, title, diary, kaash, vyavhaar`.
-Only on this phone (`localStorage`): `bk-lang, bk-theme, bk-demo, bk-remind, bk-asked-notes, bk-screen-ok, bk-story-sound, bk:vcal:v2`, and `bk:*` in the demo.
+Only on this phone (`localStorage`): `bk-lang, bk-theme, bk-demo, bk-remind, bk-asked-notes, bk-screen-ok, bk-story-sound, bk-icons, bk:vcal:v2`, and `bk:*` in the demo.
 
 **If you change this, also look at**
 

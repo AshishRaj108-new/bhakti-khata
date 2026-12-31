@@ -1,3 +1,6 @@
+import { createElement } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { VAPID_KEY, WORKER_URL } from '../config.js'
 import { DEMO } from './demo.js'
 import { Capacitor } from '@capacitor/core'
@@ -58,9 +61,14 @@ export async function artFor(a) {
   const key = (a?.icon || 'Tag') + (a?.color || '')
   if (art[key]) return art[key]
   try {
-    const [{ renderToStaticMarkup }, { createElement }, { ICONS }] = await Promise.all([import('react-dom/server'), import('react'), import('../components/icons.jsx')])
+    const { ICONS } = await import('../components/icons.jsx')
     const C = ICONS[a?.icon] || ICONS.Tag
-    const svg = c => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderToStaticMarkup(createElement(C, { size: 96, color: c, strokeWidth: 2.4 })))
+    const svg = c => {
+      const box = document.createElement('div'), root = createRoot(box)
+      flushSync(() => root.render(createElement(C, { size: 96, color: c, strokeWidth: 2.4 })))
+      const text = new XMLSerializer().serializeToString(box.firstChild); root.unmount()
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text)
+    }
     const draw = (w, bg) => new Promise(res => {
       const img = new Image()
       img.onload = () => {

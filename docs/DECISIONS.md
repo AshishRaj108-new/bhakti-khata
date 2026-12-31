@@ -20,6 +20,7 @@
 | The app speaks professional English by default, with Hindi and Hinglish | the owner's wish; most users are in India |
 | The 24-hour dial keeps its look: thick ring, gold hand, list beside it | the owner compared it with eight other designs on 26 December 2026 and kept it |
 | An activity before the wake time begins the day | whoever logged something was awake; leaving it out lost two hours of japa on 29 December 2026 |
+| The calendar is calculated in a worker, and only when the city is known | on the page it froze a slow phone for more than a second, at every start for anyone with an own city |
 | The background moves only for 15 seconds after a touch, and not while a timer runs | it drew the screen 60 times a second and emptied the battery |
 | Verses in Sanskrit, meaning in our own words, link to vedabase.io | BBT owns the translations and photographs |
 

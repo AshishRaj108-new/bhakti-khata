@@ -1,5 +1,6 @@
 // Data layer. Real mode: Firebase Auth + Firestore (offline cache on).
 // Demo mode (config not filled): everything in this browser's localStorage.
+import { dayCache } from './daycache.js'
 import { NATIVE, googleIdToken } from './native.js'
 import { firebaseConfig } from '../config.js'
 import { DEMO } from './demo.js'
@@ -120,9 +121,7 @@ async function seedDemo(profile) {
 
 /* ---------------------------- Firebase ---------------------------- */
 async function firebaseImpl() {
-  const { initializeApp } = await import('firebase/app')
-  const A = await import('firebase/auth')
-  const F = await import('firebase/firestore')
+  const [{ initializeApp }, A, F] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]) // side by side, not one after another
   const app = initializeApp(firebaseConfig)
   // inside the Android app there is no browser window to open for sign-in, so only the storage is set up
   const auth = NATIVE ? A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] }) : A.getAuth(app)
@@ -141,6 +140,8 @@ async function firebaseImpl() {
   const me = () => auth.currentUser?.uid
   const u = uid => F.doc(db, 'users', uid || me())
   const clean = o => JSON.parse(JSON.stringify(o)) // drop undefined
+  const everyDay = async uid => { const s = await F.getDocs(F.collection(u(uid), 'days')), days = {}; s.forEach(d => (days[d.id] = d.data())); return { days, sure: !s.metadata.fromCache } }
+  const mine = dayCache(() => everyDay())
 
   return {
     demo: false, app, auth,
@@ -172,13 +173,13 @@ async function firebaseImpl() {
     async getDay(date, uid) { const s = await F.getDoc(F.doc(u(uid), 'days', date)); return s.exists() ? s.data() : null },
     // live: every device sees a change within a second, so nobody edits an old copy
     watchProfile: cb => F.onSnapshot(u(), s => cb(s.exists() ? s.data() : null), e => console.error(e)),
-    watchDay: (date, cb) => F.onSnapshot(F.doc(u(), 'days', date), s => cb(s.exists() ? s.data() : null), e => console.error(e)),
-    saveDay: (date, d) => quick(F.setDoc(F.doc(u(), 'days', date), clean({ ...d, date }))),
+    watchDay: (date, cb) => { const who = me(); return F.onSnapshot(F.doc(u(), 'days', date), s => { const d = s.exists() ? s.data() : null; mine.put(who, date, d); cb(d) }, e => console.error(e)) },
+    saveDay(date, d) { const data = clean({ ...d, date }); mine.put(me(), date, data); return quick(F.setDoc(F.doc(u(), 'days', date), data)) },
     async listDays(from, to, uid) {
       const q = F.query(F.collection(u(uid), 'days'), F.where(F.documentId(), '>=', from), F.where(F.documentId(), '<=', to))
       const s = await F.getDocs(q); const out = {}; s.forEach(d => (out[d.id] = d.data())); return out
     },
-    async allDays(uid) { const s = await F.getDocs(F.collection(u(uid), 'days')); const out = {}; s.forEach(d => (out[d.id] = d.data())); return out },
+    allDays: async (uid, fresh) => (uid && uid !== me() ? (await everyDay(uid)).days : mine.get(me(), fresh)),
     async getReview(id, uid) { const s = await F.getDoc(F.doc(u(uid), 'reviews', id)); return s.exists() ? s.data() : null },
     saveReview: (id, r) => F.setDoc(F.doc(u(), 'reviews', id), clean(r)),
     async listReviews(uid) { const s = await F.getDocs(F.collection(u(uid), 'reviews')); return s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.id < b.id ? 1 : -1)) },
@@ -205,7 +206,7 @@ async function firebaseImpl() {
     },
     /** Deletes every document of this user, then the sign-in account itself. Call reauth() first. */
     async deleteAccount() {
-      const uid = me()
+      const uid = me(); mine.clear()
       for (const sub of ['days', 'reviews', 'insights', 'meta']) {
         const s = await F.getDocs(F.collection(u(uid), sub))
         for (let i = 0; i < s.docs.length; i += 400) {
@@ -227,6 +228,7 @@ async function firebaseImpl() {
       for (let i = 0; i < writes.length; i += 400) {
         const bt = F.writeBatch(db); writes.slice(i, i + 400).forEach(([ref, v]) => bt.set(ref, v)); await bt.commit()
       }
+      mine.clear()
     },
     /** Feedback and error reports go to collections only the developer can read (Firebase console). */
     sendFeedback: f => F.addDoc(F.collection(db, 'feedback'), clean({ ...f, uid: me() || null, at: Date.now() })),

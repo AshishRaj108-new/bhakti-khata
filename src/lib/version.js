@@ -1,5 +1,5 @@
 /** Bump this with every release that people should hear about; the "What's new" sheet shows once. */
-export const APP_VERSION = '2.8.0'
+export const APP_VERSION = '2.8.1'
 
 // Where "Get the Android app" leads. When the app is live on PhonePe Appstore: put its store link here
 // and set `beta` to false. Nothing else has to change.
@@ -9,6 +9,7 @@ export const ANDROID_APP = {
 }
 
 export const CHANGES = [
+  { en: 'Opens faster, and Analysis and Calendar use less internet', hi: 'ऐप जल्दी खुलता है, और विश्लेषण व कैलेंडर कम इंटरनेट लेते हैं', hg: 'App jaldi khulti hai, aur Analysis aur Calendar kam internet lete hain' },
   { en: 'Forgot “I’m up” or “Good night”? Give the real time later, on Today or on any past day. A timer started before that now counts too', hi: '“उठ गया” या “शुभ रात्रि” दबाना भूल गए? सही समय बाद में डालें, आज या किसी भी पुराने दिन में। उससे पहले चलाया टाइमर भी अब गिना जाता है', hg: '“Uth gaya” ya “Good night” dabana bhool gaye? Sahi time baad mein daalo, aaj ya kisi bhi purane din mein. Usse pehle chalaya timer bhi ab ginta hai' },
   { en: 'Lighter on the battery, most of all while a timer runs', hi: 'बैटरी कम खर्च होती है, ख़ासकर टाइमर चलते समय', hg: 'Battery kam kharch hoti hai, khaaskar timer chalte waqt' },
   { en: 'Your month as a story: rounds, devotion, hearing, rising and your best day, with soft music, to watch and to share. Find it in Insights → Month', hi: 'आपके महीने की स्टोरी: माला, भक्ति, श्रवण, उठना और सबसे अच्छा दिन, मधुर संगीत के साथ; देखें और शेयर करें। इनसाइट्स → Month में', hg: 'Aapke mahine ki story: mala, bhakti, śravaṇa, uthna aur sabse achha din, soft music ke saath; dekho aur share karo. Insights → Month mein' },

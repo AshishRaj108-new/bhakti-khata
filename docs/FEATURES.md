@@ -12,6 +12,7 @@ Java files are in `android/app/src/main/java/app/web/bhakti_khata/`.
 | Time-lost stopwatch with a reason | Today | `timers.jsx`, `timers.js`, `sheets.jsx` | ✓ | ✓ |
 | Fix-it card when several clocks ran at once | Today | `timers.jsx` | ✓ | ✓ |
 | Good night and I'm up: the day's own bed and wake time, also given later or for a past day; an earlier activity begins the day by itself | Today | `Today.jsx`, `SleepSheet` in `sheets.jsx`, `sleep.js`, `blocksFor` in `time.js` | ✓ | ✓ |
+| All days are read from the server once, not at each opening of Analysis or Calendar | by itself | `daycache.js`, `store.js` | ✓ | ✓ |
 | Saves the battery: nothing ticks out of sight, the background rests | everywhere | `calm.js`, `store.js`, `index.css` | ✓ | ✓ |
 | Japa: rounds, finish time in stars, quality, mala ring | Today | `sheets.jsx`, `daydial.jsx`, `catalog.js` | ✓ | ✓ |
 | Japa check: minutes per round after a japa clock | after stopping Japa | `japacheck.jsx`, `catalog.js` | ✓ | ✓ |
@@ -33,7 +34,7 @@ Java files are in `android/app/src/main/java/app/web/bhakti_khata/`.
 | Resolutions for the next fortnight | Analysis → Fortnight | `Analysis.jsx` | ✓ | ✓ |
 | Reports like a bank statement: picture, PDF, text | Profile → Reports, Analysis, Your day | `report.jsx`, `cards.js` | ✓ | ✓ |
 | The month as a story, with music; nine pages at most, each shareable except time lost | Analysis → Month, Profile → Reports | `story.jsx`, `story.js`, `song.js` | ✓ | ✓ |
-| Calendar of days, Ekādaśīs, festivals and ācāryas' days, for your city | Calendar | `History.jsx`, `vcal.js`, `useCalendar.js` | ✓ | ✓ |
+| Calendar of days, Ekādaśīs, festivals and ācāryas' days, for your city | Calendar | `History.jsx`, `vcal.js`, `vcalc.js` (the calculation), `vcal.worker.js`, `useCalendar.js` | ✓ | ✓ |
 | Verse of the day, own quotes | Today, Profile | `Today.jsx`, `catalog.js` | ✓ | ✓ |
 | Mentor: reads, never edits | Profile → Mentor | `Mentor.jsx`, `firestore.rules` | ✓ | ✓ |
 

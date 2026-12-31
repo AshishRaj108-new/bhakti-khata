@@ -81,7 +81,7 @@ export default function Settings(props) {
   useEffect(() => { window.scrollTo({ top: 0 }) }, [sub])
   const exportData = async () => {
     const today = logicalNow(profile).date
-    const days = await st.allDays(); const reviews = await st.listReviews(); const insights = await st.listInsights()
+    const days = await st.allDays(undefined, true); const reviews = await st.listReviews(); const insights = await st.listInsights()
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile, days, reviews, insights }, null, 2)], { type: 'application/json' })
     if (NATIVE) return shareNative({ blob, name: `bhakti-khata-${today}.json` })
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `bhakti-khata-${today}.json`; a.click()

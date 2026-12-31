@@ -15,7 +15,9 @@ const WORDS = {
   hg: { lost: 'Time ja raha hai', since: '{t} se', stopSave: 'Band karke save', askStop: 'Timer band karun?', save: 'Save karo', discard: 'Bina save', keep: 'Chalne do', logNow: 'Abhi likho', later: '30 min baad', ask: 'Abhi kya kar rahe ho?', lostShort: 'Time lost', nowShort: 'Abhi kya?', open: 'Shuru karne ke liye ek baar app kholo' },
 }
 
-const sent = new Set()
+// which pictures Android already has, by tag: drawn once, and again only when the tag's icon or colour changes
+const SENT = 'bk-icons', look = a => (a.icon || 'Tag') + (a.color || '')
+const sent = (() => { try { return JSON.parse(localStorage.getItem(SENT)) || {} } catch { return {} } })()
 /** Tell Android which timers run and which tags the widget offers. False: taps are waiting to be saved first. */
 export async function syncNative(profile, lang) {
   if (!N) return true
@@ -29,7 +31,7 @@ export async function syncNative(profile, lang) {
   const icons = {}
   const need = [['_lost', { icon: 'Hourglass', color: '#e0445a' }], ...[...tags, ...timers.map(t => map[t.act]).filter(Boolean)].map(a => [a.id, a])]
   for (const [id, a] of need) {
-    if (sent.has(id)) continue
+    if (sent[id] === look(a) || icons[id]) continue
     const { badge } = await artFor(a)
     if (badge?.startsWith('data:')) icons[id] = badge.split(',')[1]
   }
@@ -38,7 +40,10 @@ export async function syncNative(profile, lang) {
     text: { ...w, lostIdle: translate(lang, 'lost.idle'), lostRunning: w.lost },
     notes: profile.timerNotes !== false, ready: true,
   })
-  if (!r.waiting) Object.keys(icons).forEach(k => sent.add(k))
+  if (!r.waiting && Object.keys(icons).length) {
+    for (const [id, a] of need) if (icons[id]) sent[id] = look(a)
+    try { localStorage.setItem(SENT, JSON.stringify(sent)) } catch {}
+  }
   return !r.waiting
 }
 /** Signed out: nothing of this account stays on the widgets. */

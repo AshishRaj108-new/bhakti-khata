@@ -17,7 +17,7 @@ As of 26 December 2026. When something is done, move it to `HISTORY.md`.
    [50 outside requests per run](https://developers.cloudflare.com/workers/platform/limits/). One run makes about 2, plus 1 for each person with reminders on, plus at least 2 more for
    each one who is due. People with the same wake time are due together, so about 16 of them fill one run. Calculated from the code, not measured.
    Ways out: move people to the Android app, spread users over several runs, or keep each day's wake and bed time on the profile so the day need not be read.
-4. **Firestore's free 50,000 reads a day.** The same job reads each account 96 times a day. Analysis reads every day ever logged each time it opens.
+4. **Firestore's free 50,000 reads a day.** The same job reads each account 96 times a day. Analysis and Calendar read every day ever logged, once in ten minutes.
 5. **AI limit** of 15 a day for each person, but the free Gemini quota is shared by everyone.
 
 ## Known, small

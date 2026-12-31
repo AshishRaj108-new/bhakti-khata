@@ -7,7 +7,9 @@ import { applyTaps, switchNow, stopTimer, setLostReason } from '../src/lib/timer
 import { planReminders } from '../src/lib/reminders.js'
 import { analyze } from '../src/lib/analysis.js'
 import { buildStory, storyMonth } from '../src/lib/story.js'
-import { computeEvents, CITIES } from '../src/lib/vcal.js'
+import { CITIES } from '../src/lib/vcal.js'
+import { computeEvents } from '../src/lib/vcalc.js'
+import { dayCache } from '../src/lib/daycache.js'
 import { withSleep, saveNight, firstActivity } from '../src/lib/sleep.js'
 import { blocksFor as appBlocks, logicalNow } from '../src/lib/time.js'
 import { blocksFor as serverBlocks, planForUser } from '../worker/src/logic.js'
@@ -129,6 +131,17 @@ await test('Ekādaśīs match the published calendar', () => {
   const ek = Object.entries(events).flatMap(([d, e]) => e.filter(x => x.type === 'ekadashi').map(x => `${d} ${x.name}`)).sort()
   assert.deepEqual(ek, ['2025-12-01 Mokṣadā Ekādaśī', '2025-12-15 Saphalā Ekādaśī'])
 })
+await test('all days are read from the server once, and stay right after a save', async () => {
+  let reads = 0, sure = true; const c = dayCache(async () => { reads++; return { days: { a: { v: 1 }, b: { v: 1 } }, sure } })
+  assert.equal((await c.get('me')).a.v, 1); c.put('me', 'a', { v: 2 }); c.put('me', 'b', null); c.put('someone', 'a', { v: 9 })
+  assert.deepEqual(await c.get('me'), { a: { v: 2 } }); assert.equal(reads, 1)
+  ;(await c.get('me')).a = null; assert.equal((await c.get('me')).a.v, 2) // a page cannot spoil it
+  await c.get('me', true); assert.equal(reads, 2); await c.get('other'); assert.equal(reads, 3) // a backup and another account read anew
+  c.clear(); sure = false; await c.get('me'); await c.get('me'); assert.equal(reads, 5) // without internet nothing is kept
+  let bad = true; const e = dayCache(async () => { if (bad) throw new Error('no'); return { days: {}, sure: true } })
+  await assert.rejects(e.get('me')); bad = false; assert.deepEqual(await e.get('me'), {})
+  const old = dayCache(async () => { reads++; return { days: {}, sure: true } }, -1); reads = 0; await old.get('me'); await old.get('me'); assert.equal(reads, 2)
+})
 await test('the month story keeps to what was logged', () => {
   const days = {}
   for (let d = 1; d <= 10; d++) days[`2026-12-${String(d).padStart(2, '0')}`] = { wakeAt: '04:10', japa: { rounds: 16 }, entries: [{ id: 'a', act: 'japa', start: 300, end: 400 }], gaya: [{ t: 'phone', min: 30 }] }
@@ -139,5 +152,5 @@ await test('the month story keeps to what was logged', () => {
   assert.equal(buildStory({}, '2026-12', user, '2026-12-20', x => x.en, 'en').pages[0].id, 'empty')
   assert.equal(storyMonth('2027-01-03'), '2026-12'); assert.equal(storyMonth('2027-01-09'), '2027-01')
 })
-if (n !== 14) { console.error(`expected 14 tests, ran ${n}`); process.exit(1) }
+if (n !== 15) { console.error(`expected 15 tests, ran ${n}`); process.exit(1) }
 console.log(`core logic: ${n} tests passed ✓`)

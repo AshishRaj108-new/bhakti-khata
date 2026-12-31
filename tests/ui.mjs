@@ -42,7 +42,7 @@ const android = () => {
     remind: o => { window.__rem = o.list }, testReminder: () => {}, opened: () => { const r = window.__opened; window.__opened = null; return r ? { reminder: r } : {} },
     info: () => ({ app: 'app.web.bhakti_khata.beta', notifications: true, usage: window.__usage }), openSettings: o => { window.__log.push('settings:' + o.which); window.__usage = true },
     screenTime: () => (window.__usage ? { allowed: true, total: 95, apps: [{ name: 'YouTube', min: 60 }] } : { allowed: false }), listen: () => ({ text: '5 se 7 japa' }),
-    sync: o => { if (get('queue').length) return { waiting: true }; window.__tags = o.tags.map(t => t.label); put('timers', o.timers); return { waiting: false } }, commands: () => ({ list: get('queue') }),
+    sync: o => { if (get('queue').length) return { waiting: true }; window.__tags = o.tags.map(t => t.label); window.__icons = { ...window.__icons, ...o.icons }; put('timers', o.timers); return { waiting: false } }, commands: () => ({ list: get('queue') }),
     ack: o => put('queue', get('queue').filter(c => !o.ids.includes(c.cid))), askNotifications: () => ({ granted: true }), addWidget: () => ({ ok: true }), addTile: o => { window.__log.push('tile:' + o.which); return { result: 'added' } },
     share: o => { window.__log.push('share:' + o.name) }, print: () => {},
   }
@@ -152,6 +152,14 @@ await test('Android: the widget offers every tag of the app, the last used first
   assert.ok((await sent()).length > 15); assert.deepEqual(await sent(), await inApp())
   await page.locator('[data-tour=now]').getByRole('button', { name: 'Rest' }).click(); await w(900)
   assert.equal((await sent())[0], 'Rest'); assert.deepEqual(await sent(), await inApp())
+})
+await test('Android: the start does nothing twice: pictures and calendar are kept', { days: 0, scripts: [android, () => { const W = window.Worker; window.__sums = 0; window.Worker = class extends W { constructor(...a) { super(...a); window.__sums++ } } }] }, async ({ page, w, go }) => {
+  const state = () => page.evaluate(() => [window.__sums, Object.keys(window.__icons || {}).length, JSON.parse(localStorage.getItem('bk:vcal:v2') || '{}').id])
+  await w(4000); await page.evaluate(() => { const p = JSON.parse(localStorage['bk:profile']); p.location = { name: 'Mumbai', lat: 19.076, lon: 72.8777, tz: 'Asia/Kolkata' }; localStorage['bk:profile'] = JSON.stringify(p); localStorage.removeItem('bk-icons') })
+  await go(''); await w(6000); const [sums, icons, id] = await state(); assert.equal(sums, 1, 'one calculation, for the own city'); assert.match(id, /^19\.076,/); assert.ok(icons > 15)
+  assert.ok(await page.evaluate(() => Object.values(window.__icons).every(x => x.length > 300)), 'the pictures must not be empty')
+  await go(''); await w(3000); const again = await state(); assert.equal(again[0], 0, 'kept from before'); assert.equal(again[1], 0, 'Android has the pictures')
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage['bk:profile']).ekadashi.length > 30), true)
 })
 await test('Android: reminders are planned, and switched off', { days: 0, scripts: [android] }, async ({ page, w, go }) => {
   await go('settings/reminders'); const count = () => page.evaluate(() => window.__rem.length), sw = page.getByRole('switch', { name: 'Block reminders' })

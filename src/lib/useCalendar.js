@@ -1,35 +1,35 @@
-import { useEffect, useState } from 'react'
-import { computeEvents, describeDay, fmtLocalTime, DEFAULT_LOC, ekadashiDates, addDaysIso } from './vcal.js'
+import { useEffect, useMemo, useState } from 'react'
+import { describeDay, fmtLocalTime, DEFAULT_LOC, ekadashiDates, addDaysIso } from './vcal.js'
 
 const KEY = 'bk:vcal:v2' // v2: Vaiṣṇava ācāryas' days added
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEY)) } catch { return null } }
 
-/** Computes (and caches) about 20 months of the Vaiṣṇava calendar for the user's location. */
+/** Calculated beside the page, so the screen never freezes; on the page only if the phone cannot do that. */
+const calculate = (...args) => new Promise((ok, no) => {
+  const w = new Worker(new URL('./vcal.worker.js', import.meta.url), { type: 'module' })
+  w.onmessage = e => { w.terminate(); ok(e.data) }
+  w.onerror = e => { w.terminate(); no(e) }
+  w.postMessage(args)
+}).catch(() => import('./vcalc.js').then(m => m.calendarFor(...args)))
+
+/** About 20 months of the Vaiṣṇava calendar for the user's city: calculated once a month, or when the city changes. */
 export function useCalendar(profile, today) {
   const loc = profile?.location || DEFAULT_LOC
   const start = addDaysIso(today.slice(0, 8) + '01', -200).slice(0, 8) + '01'
-  const end = addDaysIso(start, 620)
-  const id = `${loc.lat},${loc.lon},${loc.tz},${start}`
-  const [cal, setCal] = useState(() => {
-    try { const c = JSON.parse(localStorage.getItem(KEY)); if (c?.id === id) return revive(c, loc) } catch {}
-    return null
-  })
+  const city = `${loc.lat},${loc.lon},${loc.tz},`, id = profile ? city + start : null
+  const [made, setMade] = useState(null)
+  const old = useMemo(() => { const c = id && kept(); return c?.id?.startsWith(city) ? revive(c, loc) : null }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (cal?.id === id) return
+    if (!id || old?.id === id) return // before the profile is here the city is not known
     let live = true
-    const run = () => {
-      try {
-        const { events, days } = computeEvents(start, end, loc)
-        for (const es of Object.values(events)) for (const e of es) if (e.breakFast) e.breakFast = { date: e.breakFast.date, after: e.breakFast.after.toISOString() }
-        const compact = Object.fromEntries(days.map(d => [d.date, { t: d.tithi, m: d.masa, a: d.adhika ? 1 : 0, sr: d.sunrise.toISOString() }]))
-        const c = { id, events, days: compact }
-        try { localStorage.setItem(KEY, JSON.stringify(c)) } catch {}
-        if (live) setCal(revive(c, loc))
-      } catch (e) { console.warn('calendar', e) }
-    }
-    const h = (window.requestIdleCallback || (f => setTimeout(f, 60)))(run)
-    return () => { live = false; window.cancelIdleCallback?.(h) }
-  }, [id]) // eslint-disable-line
-  return cal
+    calculate(start, addDaysIso(start, 620), { lat: loc.lat, lon: loc.lon, tz: loc.tz }).then(r => {
+      const n = { id, ...r }
+      try { localStorage.setItem(KEY, JSON.stringify(n)) } catch {}
+      if (live) setMade(revive(n, loc))
+    }).catch(e => console.warn('calendar', e))
+    return () => { live = false }
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return made && made.id === id ? made : old // last month's still reaches a year ahead
 }
 
 function revive(c, loc) {
