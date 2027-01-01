@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { Clock, CloudUpload, Download, Eye, Lock, X } from 'lucide-react'
-import { NATIVE, onNativeTaps, nativeOpened, nativeInfo, setReminders, askNotifications, newerBuild, openPhoneSettings, APK_URL } from '../lib/native.js'
+import { Clock, CloudUpload, Download, Eye, LayoutGrid, Lock, X } from 'lucide-react'
+import { NATIVE, onNativeTaps, nativeOpened, nativeInfo, setReminders, askNotifications, newerBuild, openPhoneSettings, addWidget, addTile, APK_URL } from '../lib/native.js'
 import { planReminders } from '../lib/reminders.js'
 import { autoScreenTime, screenOk, setScreenOk } from '../lib/screentime.js'
 import { logicalNow } from '../lib/time.js'
@@ -58,6 +58,40 @@ export function useNativeInfo() {
     return () => { document.removeEventListener('visibilitychange', f); removeEventListener('bk-screen', f) }
   }, [])
   return info
+}
+
+/** Android 13 and later ask the person themselves; on earlier phones the button is placed by hand. */
+export async function placeTile(which, pick) {
+  const r = await addTile(which).catch(() => 'manual')
+  if (r === 'added') toast(pick({ en: 'Button added to the panel', hi: 'बटन पैनल में लग गया', hg: 'Button panel mein lag gaya' }))
+  if (r === 'already') toast(pick({ en: 'It is already in the panel', hi: 'यह पहले से पैनल में है', hg: 'Yeh pehle se panel mein hai' }))
+  if (r === 'manual') toast(pick({ en: 'Pull the panel down fully, tap the pencil (Edit), and drag the Bhakti Khata button up', hi: 'पैनल पूरा नीचे खींचें, पेंसिल (Edit) दबाएँ, और Bhakti Khata का बटन ऊपर खींच लें', hg: 'Panel poora neeche kheencho, pencil (Edit) dabao, aur Bhakti Khata ka button upar kheench lo' }))
+}
+
+const TOOLS_OFF = 'bk-tools-off'
+/** On Today until the first widget is placed or it is closed: what this app can do without being opened. */
+export function PhoneTools() {
+  const pick = usePick(), info = useNativeInfo()
+  const [off, setOff] = useState(() => !!localStorage.getItem(TOOLS_OFF))
+  if (!NATIVE || off || !info || info.widgets !== 0) return null
+  const close = () => { localStorage.setItem(TOOLS_OFF, '1'); setOff(true) }
+  const byHand = pick({ en: 'Hold an empty place on the home screen → Widgets → Bhakti Khata', hi: 'होम स्क्रीन की खाली जगह दबाए रखें → Widgets → Bhakti Khata', hg: 'Home screen ki khaali jagah dabaye rakho → Widgets → Bhakti Khata' })
+  return (
+    <div data-tour="tools" className="mt-3 rounded-2xl border border-line bg-card p-4">
+      <div className="flex items-start gap-3">
+        <LayoutGrid size={19} className="text-shyam shrink-0 mt-0.5" />
+        <div className="flex-1 min-w-0">
+          <div className="text-[15px] font-semibold">{pick({ en: 'Start a timer without opening the app', hi: 'ऐप खोले बिना टाइमर चलाएँ', hg: 'App khole bina timer chalao' })}</div>
+          <p className="text-[13px] text-ink2 mt-0.5 leading-relaxed">{pick({ en: 'From your home screen or the quick settings panel. The running time stays in your notifications.', hi: 'होम स्क्रीन या क्विक सेटिंग पैनल से। चलता हुआ समय नोटिफ़िकेशन में दिखता रहता है।', hg: 'Home screen ya quick settings panel se. Chalta hua time notification mein dikhta rehta hai.' })}</p>
+        </div>
+        <button aria-label="Close" onClick={close} className="w-8 h-8 -mt-1.5 -mr-1.5 grid place-items-center text-mut"><X size={16} /></button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mt-3">
+        <Btn className="!px-2" onClick={() => addWidget('now').then(ok => ok === false && toast(byHand)).catch(() => toast(byHand))}>{pick({ en: 'Add widget', hi: 'विजेट लगाएँ', hg: 'Widget lagao' })}</Btn>
+        <Btn kind="secondary" className="!px-2" onClick={() => placeTile('now', pick)}>{pick({ en: 'Panel button', hi: 'पैनल बटन', hg: 'Panel button' })}</Btn>
+      </div>
+    </div>
+  )
 }
 
 /** Says what is read, where it goes and how to stop it, before the phone's permission page is opened. */

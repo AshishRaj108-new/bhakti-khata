@@ -186,3 +186,12 @@ One-time setup, in Settings > Secrets and variables > Actions:
 
 Never commit the key or its password. Without the same key, phones refuse to update an installed app.
 Google sign-in also needs the key's SHA-1 in Firebase (Project settings > Your apps > Android).
+
+### Store version
+
+The same app with the store's package name, `app.web.bhakti_khata.twa`, and the store's own key. It is built only by hand:
+Actions > **Store app** > Run workflow. The file is then at
+`https://github.com/AshishRaj108-new/bhakti-khata/releases/download/store/Bhakti-Khata-Store.apk`.
+Three more secrets, from `android-package/` on the owner's computer (never in the repository): `STORE_KEYSTORE_BASE64` (the file
+`signing.keystore` as text), `STORE_KEYSTORE_PASSWORD` and `STORE_KEY_PASSWORD` (both in `signing-key-info.txt`).
+In Firebase, add an Android app with that package name and the SHA-1 of the store key, `FB:CC:7C:D9:85:28:EB:0C:F3:11:64:1C:E2:A9:82:30:EB:69:2C:DC`.

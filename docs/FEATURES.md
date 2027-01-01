@@ -13,6 +13,7 @@ Java files are in `android/app/src/main/java/app/web/bhakti_khata/`.
 | Fix-it card when several clocks ran at once | Today | `timers.jsx` | ✓ | ✓ |
 | Good night and I'm up: the day's own bed and wake time, also given later or for a past day; an earlier activity begins the day by itself | Today | `Today.jsx`, `SleepSheet` in `sheets.jsx`, `sleep.js`, `blocksFor` in `time.js` | ✓ | ✓ |
 | All days are read from the server once, not at each opening of Analysis or Calendar | by itself | `daycache.js`, `store.js` | ✓ | ✓ |
+| Offers the widget and the panel button until the first widget is placed or the card is closed | Today | `PhoneTools` in `nativeextras.jsx` | | ✓ |
 | Saves the battery: nothing ticks out of sight, the background rests | everywhere | `calm.js`, `store.js`, `index.css` | ✓ | ✓ |
 | Japa: rounds, finish time in stars, quality, mala ring | Today | `sheets.jsx`, `daydial.jsx`, `catalog.js` | ✓ | ✓ |
 | Japa check: minutes per round after a japa clock | after stopping Japa | `japacheck.jsx`, `catalog.js` | ✓ | ✓ |

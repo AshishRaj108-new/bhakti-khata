@@ -9,9 +9,9 @@ import { Card, Btn, Field, inputCls, toast, cx, PageHeader, Segmented } from '..
 import { Photo } from '../components/Photo.jsx'
 import { Cropper } from '../components/Cropper.jsx'
 import { enableNotifications, disableNotifications, testNotification, isIOS, isStandalone } from '../lib/notify.js'
-import { NATIVE, shareNative, addWidget, addTile, askNotifications, openPhoneSettings, testReminder } from '../lib/native.js'
+import { NATIVE, shareNative, addWidget, askNotifications, openPhoneSettings, testReminder } from '../lib/native.js'
 import { planReminders } from '../lib/reminders.js'
-import { useNativeInfo, ScreenConsent } from '../components/nativeextras.jsx'
+import { useNativeInfo, ScreenConsent, placeTile } from '../components/nativeextras.jsx'
 import { blocksFor, fmtDate, fmt12, logicalNow } from '../lib/time.js'
 import { CITIES, DEFAULT_LOC } from '../lib/vcal.js'
 import { KINDS, DEFAULT_ACTIVITIES, TAG_COLORS, activitiesFor, buzz } from '../lib/catalog.js'
@@ -452,14 +452,6 @@ function RemindersPage({ st, user, profile, saveProfile, t, pick }) {
       </Group>}
     </SubPage>
   )
-}
-
-/** Android 13 and later ask the person themselves; on earlier phones the button is placed by hand. */
-async function placeTile(which, pick) {
-  const r = await addTile(which).catch(() => 'manual')
-  if (r === 'added') toast(pick({ en: 'Button added to the panel', hi: 'बटन पैनल में लग गया', hg: 'Button panel mein lag gaya' }))
-  if (r === 'already') toast(pick({ en: 'It is already in the panel', hi: 'यह पहले से पैनल में है', hg: 'Yeh pehle se panel mein hai' }))
-  if (r === 'manual') toast(pick({ en: 'Pull the panel down fully, tap the pencil (Edit), and drag the Bhakti Khata button up', hi: 'पैनल पूरा नीचे खींचें, पेंसिल (Edit) दबाएँ, और Bhakti Khata का बटन ऊपर खींच लें', hg: 'Panel poora neeche kheencho, pencil (Edit) dabao, aur Bhakti Khata ka button upar kheench lo' }))
 }
 
 /** Android app: reminders kept on the phone, and access to the phone's screen time. */

@@ -1,0 +1,58 @@
+# Builds the app for PhonePe Appstore: Actions > Store app > Run workflow. Never runs by itself.
+# It is the same app as the test version, with the store's package name and the store's own key.
+# One-time setup, repository secrets: STORE_KEYSTORE_BASE64, STORE_KEYSTORE_PASSWORD, STORE_KEY_PASSWORD (README, Store version).
+name: Store app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # only to publish the APK under Releases
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.STORE_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.STORE_KEYSTORE_PASSWORD }}
+        run: bash scripts/store-key.sh "$RUNNER_TEMP/store.keystore"
+      - run: npm ci
+      - name: Web part
+        run: node scripts/android-web.mjs
+      - name: Tests (timer, notification, widgets)
+        working-directory: android
+        run: bash ./gradlew :app:testDebugUnitTest --console=plain
+      - name: APK
+        working-directory: android
+        env:
+          BK_KEYSTORE: ${{ runner.temp }}/store.keystore
+          BK_KEYSTORE_PASSWORD: ${{ secrets.STORE_KEYSTORE_PASSWORD }}
+          BK_KEY_PASSWORD: ${{ secrets.STORE_KEY_PASSWORD }}
+        run: |
+          bash ./gradlew :app:assembleRelease --console=plain -Pcode=$((GITHUB_RUN_NUMBER + 100)) -PappId=app.web.bhakti_khata.twa "-PappLabel=Bhakti Khata"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Bhakti-Khata-Store.apk"
+      - name: Is it signed with the store's key?
+        run: |
+          WANT=$(node -p "JSON.parse(require('fs').readFileSync('public/.well-known/assetlinks.json'))[0].target.sha256_cert_fingerprints[0].replace(/:/g,'').toLowerCase()")
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$RUNNER_TEMP/Bhakti-Khata-Store.apk" | grep -q "$WANT" || { echo "::error::Signed with another key than the app first sent to the store"; exit 1; }
+      - name: Publish under Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view store > /dev/null 2>&1 || gh release create store --prerelease --title "Bhakti Khata for the store" --notes "The file to upload to PhonePe Appstore. To try the app, use the beta."
+          gh release upload store "$RUNNER_TEMP/Bhakti-Khata-Store.apk" --clobber
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/store.keystore"

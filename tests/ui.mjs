@@ -40,10 +40,10 @@ const android = () => {
   window.__log = []; window.__usage = false
   const M = {
     remind: o => { window.__rem = o.list }, testReminder: () => {}, opened: () => { const r = window.__opened; window.__opened = null; return r ? { reminder: r } : {} },
-    info: () => ({ app: 'app.web.bhakti_khata.beta', notifications: true, usage: window.__usage }), openSettings: o => { window.__log.push('settings:' + o.which); window.__usage = true },
+    info: () => ({ app: 'app.web.bhakti_khata.beta', notifications: true, usage: window.__usage, widgets: window.__widgets || 0 }), openSettings: o => { window.__log.push('settings:' + o.which); window.__usage = true },
     screenTime: () => (window.__usage ? { allowed: true, total: 95, apps: [{ name: 'YouTube', min: 60 }] } : { allowed: false }), listen: () => ({ text: '5 se 7 japa' }),
     sync: o => { if (get('queue').length) return { waiting: true }; window.__tags = o.tags.map(t => t.label); window.__icons = { ...window.__icons, ...o.icons }; put('timers', o.timers); return { waiting: false } }, commands: () => ({ list: get('queue') }),
-    ack: o => put('queue', get('queue').filter(c => !o.ids.includes(c.cid))), askNotifications: () => ({ granted: true }), addWidget: () => ({ ok: true }), addTile: o => { window.__log.push('tile:' + o.which); return { result: 'added' } },
+    ack: o => put('queue', get('queue').filter(c => !o.ids.includes(c.cid))), askNotifications: () => ({ granted: true }), addWidget: () => { window.__log.push('widget'); return { ok: true } }, addTile: o => { window.__log.push('tile:' + o.which); return { result: 'added' } },
     share: o => { window.__log.push('share:' + o.name) }, print: () => {},
   }
   window.androidBridge = { postMessage() {} }
@@ -108,6 +108,7 @@ await test('month story: pages, hold, back, share, music', { scripts: [ear] }, a
   await page.goBack(); await w(600); assert.equal(await story.count(), 0); assert.match(page.url(), /settings\/reports/)
 })
 await test('Android: taps on widgets are saved once, also when the app was closed', { days: 0, scripts: [android] }, async ({ page, w }) => {
+  const at = new Date(); at.setHours(10, 30, 5, 0); await page.clock.install({ time: at }); await page.goto(U); await w(1300) // far from the half minute, where rounding makes 21 of 20
   await page.evaluate(() => { window.__tap({ type: 'start', kind: 'now', act: 'japa' }, 20) }); await w(1200); assert.deepEqual(await running(page), ['now'])
   await page.goto(U + 'privacy.html'); await page.evaluate(() => window.__tap({ type: 'stop', kind: 'now' })) // the app is closed
   await page.goto(U); await w(2200); assert.deepEqual(await entries(page), [['japa', 20]]); assert.deepEqual(await running(page), [])
@@ -160,6 +161,14 @@ await test('Android: the start does nothing twice: pictures and calendar are kep
   assert.ok(await page.evaluate(() => Object.values(window.__icons).every(x => x.length > 300)), 'the pictures must not be empty')
   await go(''); await w(3000); const again = await state(); assert.equal(again[0], 0, 'kept from before'); assert.equal(again[1], 0, 'Android has the pictures')
   assert.equal(await page.evaluate(() => JSON.parse(localStorage['bk:profile']).ekadashi.length > 30), true)
+})
+await test('Android: a new person is offered the widget, until it is placed or closed', { days: 0, scripts: [android] }, async ({ page, w, go }) => {
+  const card = page.locator('[data-tour=tools]')
+  await card.getByRole('button', { name: 'Widget lagao' }).click(); await card.getByRole('button', { name: 'Panel button' }).click(); await w(300)
+  if (shots) await page.screenshot({ path: path.join(shots, 'tools.png') })
+  assert.deepEqual(await page.evaluate(() => window.__log), ['widget', 'tile:now'])
+  await page.evaluate(() => { window.__widgets = 1; document.dispatchEvent(new Event('visibilitychange')) }); await w(300); assert.equal(await card.count(), 0)
+  await go(''); await card.getByRole('button', { name: 'Close' }).click(); await go(''); assert.equal(await card.count(), 0)
 })
 await test('Android: reminders are planned, and switched off', { days: 0, scripts: [android] }, async ({ page, w, go }) => {
   await go('settings/reminders'); const count = () => page.evaluate(() => window.__rem.length), sw = page.getByRole('switch', { name: 'Block reminders' })

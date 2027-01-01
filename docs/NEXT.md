@@ -8,8 +8,8 @@ As of 26 December 2026. When something is done, move it to `HISTORY.md`.
    or likely to be used by, people under 18, and ask for the paid service when users are in the EEA, Switzerland or the UK. The free
    service may also use what is sent to improve Google's products, and asks that no personal information be sent; our review sends reflections.
    Options: ask for 18+ before the first AI use; leave reflections out of the prompt; or use only Cloudflare's AI. Not legal advice.
-2. **PhonePe review.** The older web wrapper (`app.web.bhakti_khata.twa`) is under review. When it is approved: build the Android app with that
-   package name and the original store key, submit it as an update, then change `ANDROID_APP` in `src/lib/version.js`.
+2. **PhonePe review.** The web wrapper was rejected on 1 January 2027 ("Your website is converted into an app"). The real app is to be sent in its
+   place: README, Store version, and `STORE_LISTING.md`. When it is live, change `ANDROID_APP` in `src/lib/version.js`.
 
 ## Will break as the app grows
 

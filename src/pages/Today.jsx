@@ -10,6 +10,7 @@ import { BlockSheet, SleepSheet, JapaSheet, GayaSheet, DiarySheet, LectureSheet 
 import { LostStopwatch, StartTimerSheet } from '../components/timers.jsx'
 import { ScreenSheet } from '../components/screen.jsx'
 import { NowCard, AiFillSheet } from '../components/now.jsx'
+import { PhoneTools } from '../components/nativeextras.jsx'
 import { TodoCard } from '../components/todos.jsx'
 import { dayBlocks, removeEntry } from '../lib/ledger.js'
 import { firstActivity, withSleep, saveNight } from '../lib/sleep.js'
@@ -214,6 +215,7 @@ export default function Today({ st, profile, saveProfile, photo, avatar, date, s
         )}
 
         {isToday && <NowCard st={st} profile={profile} saveProfile={saveProfile} onSaved={() => st.getDay(date).then(setDay)} />}
+        {isToday && <PhoneTools />}
         {isToday && (
           <div className="mt-3" data-tour="lost"><LostStopwatch st={st} profile={profile} saveProfile={saveProfile} totalToday={waste} onSaved={() => st.getDay(date).then(setDay)} /></div>
         )}

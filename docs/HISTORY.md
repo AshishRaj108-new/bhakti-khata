@@ -66,3 +66,9 @@ Add new rows at the end of the last table. The build checks that the newest vers
 | 20:50 | The battery ran down, most of all while a timer ran | Found by measuring: with a timer running the screen was drawn 60 times a second for the moving background, and three clocks redrew whole cards each second, also out of sight. In the Android app the timer's notification keeps the app alive, so this and the open line to the server went on in the background. Now nothing ticks out of sight, the line is let go after a minute, and the background rests while a timer runs or 15 seconds after the last touch |
 | 30 Dec 21:08 | The "Doing now" widget offered only six tags, and its list over the home screen twelve | **Android 3.3.1**: both offer every tag, the time-lost ones and one's own too, in the order of the app; the size is the same and the inside scrolls |
 | 31 Dec 21:03 | "Optimize": what makes the app slow | **v2.8.1, Android 3.3.2**, each found by measuring. The Vaiṣṇava calendar was calculated on the page before the profile was read, so for the default city first and then again for the person's own, at every start; now once a month, beside the page, with the same result in all 28 cities. The tags' pictures were drawn anew at every start; now once. Analysis and Calendar fetched all days at every opening; now once in ten minutes. The sign-in and database code loads side by side |
+
+## 1 January 2027: the store says no to the wrapper
+
+| Time | Asked, or the problem | What was done |
+|---|---|---|
+| 05:07 | PhonePe Appstore rejected the first submission: "Your website is converted into an app" | It was the old web wrapper. **Android 3.4.0**: the real app can now be built with the store's package name and key (`store.yml`), a new person is offered the widget and the panel button on Today, and the store text begins with what only an Android app can do |

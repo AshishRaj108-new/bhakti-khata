@@ -25,7 +25,7 @@ One code base, two apps:
 |---|---|---|
 | Address | https://bhakti-khata.web.app | [newest test APK](https://github.com/AshishRaj108-new/bhakti-khata/releases/download/beta/Bhakti-Khata-Beta.apk) |
 | Made of | React 19, Vite 8, Tailwind 4, `motion` | the same screens in Capacitor 9, plus Java for timers, widgets and reminders |
-| Goes live | push to `main` → `.github/workflows/deploy.yml` | push to `main` → `.github/workflows/android.yml` |
+| Goes live | push to `main` → `.github/workflows/deploy.yml` | push to `main` → `.github/workflows/android.yml` (test version); the store version only by hand, `store.yml` |
 | Version | `APP_VERSION` in `src/lib/version.js` | `android/version.txt` |
 
 Behind both: Firebase Auth and Firestore (free plan), and one Cloudflare Worker in `worker/` for the website's reminders and the free AI.
@@ -117,7 +117,7 @@ Website reminders and free AI:  worker/  (Cloudflare, every 15 minutes)
 customActs, hiddenActs, tagColors, recentNow, routine, speakers, quotes, timers, timerNotes, todoSuggest, mentorEmail, notify, fcmTokens,
 snoozeKey, snooze, notified, tzOffset, aiUsage, onboarded, guideSeen, seenVersion`.
 `days/{YYYY-MM-DD}`: `wakeAt, sleptAt, bedAt, blocks, entries, japa, gaya` (time lost)`, lectures, todos, screen, title, diary, kaash, vyavhaar`.
-Only on this phone (`localStorage`): `bk-lang, bk-theme, bk-demo, bk-remind, bk-asked-notes, bk-screen-ok, bk-story-sound, bk-icons, bk:vcal:v2`, and `bk:*` in the demo.
+Only on this phone (`localStorage`): `bk-lang, bk-theme, bk-demo, bk-remind, bk-asked-notes, bk-screen-ok, bk-story-sound, bk-icons, bk-tools-off, bk:vcal:v2`, and `bk:*` in the demo.
 
 **If you change this, also look at**
 

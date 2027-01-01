@@ -34,7 +34,7 @@
 | Large widgets as the default size | 26 Dec 2026 | took too much of the home screen; still there when stretched |
 | Dīpāvalī in the festival list | 26 Dec 2026 | our calculation gave it a day late |
 | Several activity clocks at once | 13 Dec 2026 | the same hour was counted more than once |
-| Web wrapper (TWA) as the final app | 26 Dec 2026 | it cannot offer widgets, tiles or a proper timer notification; it is still what PhonePe is reviewing |
+| Web wrapper (TWA) as the final app | 26 Dec 2026 | it cannot offer widgets, tiles or a proper timer notification; PhonePe rejected it on 1 January 2027 for being a website |
 
 ## Traps already fallen into
 

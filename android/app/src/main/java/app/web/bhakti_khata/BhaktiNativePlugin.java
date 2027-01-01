@@ -164,7 +164,12 @@ public class BhaktiNativePlugin extends Plugin {
 
     @PluginMethod
     public void info(PluginCall call) {
-        call.resolve(new JSObject().put("app", getContext().getPackageName()).put("notifications", getContext().getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()).put("usage", ScreenTime.allowed(getContext())));
+        call.resolve(new JSObject().put("app", getContext().getPackageName()).put("notifications", getContext().getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()).put("usage", ScreenTime.allowed(getContext())).put("widgets", widgets()));
+    }
+
+    private int widgets() {
+        AppWidgetManager m = AppWidgetManager.getInstance(getContext());
+        return m.getAppWidgetIds(new ComponentName(getContext(), NowWidget.class)).length + m.getAppWidgetIds(new ComponentName(getContext(), LostWidget.class)).length;
     }
 
     /** which: "usage" (screen time access) or "notifications" */
